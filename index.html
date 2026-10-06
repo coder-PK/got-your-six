@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Got Your Six</title>
+    <meta
+      name="description"
+      content="A daily-life companion for people with PTSD: medication reminders, step-by-step plans, grounding, and a path to a real clinician."
+    />
+    <meta name="theme-color" content="#2F5D50" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+  </head>
+  <body>
+    <header>
+      <div class="wrap hdr">
+        <div class="mark">Got Your <span>Six</span></div>
+        <div class="sp"></div>
+        <button class="iconbtn" id="sigBtn" aria-label="How you're reading right now">
+          <i class="dot" id="sigDot"></i><span id="sigWord">Quiet</span>
+        </button>
+        <button class="iconbtn" id="setupBtn" aria-label="Setup">
+          <svg
+            viewBox="0 0 24 24"
+            width="17"
+            height="17"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="3" />
+            <path
+              d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+            />
+          </svg>
+          <span>Setup</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="wrap" id="main">
+      <!-- ================= TODAY ================= -->
+      <div id="view-today" class="stack">
+        <div>
+          <div class="lede" id="greeting">Morning.</div>
+          <div class="sub" id="dateline"></div>
+        </div>
+
+        <div id="noticeSlot"></div>
+        <div id="offerSlot"></div>
+        <div id="dueSlot"></div>
+
+        <div class="block" id="checkinBlock">
+          <h2>
+            Where are you right now?<span class="sp"></span
+            ><button class="btn small ghost" id="skipCheckin">Skip</button>
+          </h2>
+          <div class="scale" id="scale">
+            <button data-v="1"><b>1</b>Settled</button>
+            <button data-v="2"><b>2</b>Okay</button>
+            <button data-v="3"><b>3</b>On edge</button>
+            <button data-v="4"><b>4</b>Bad</button>
+            <button data-v="5"><b>5</b>Losing it</button>
+          </div>
+        </div>
+
+        <div class="block">
+          <h2>
+            Medication<span class="sp"></span
+            ><button class="btn small ghost" id="addMedBtn">Add</button>
+          </h2>
+          <div id="medList"></div>
+          <div id="medActions"></div>
+        </div>
+
+        <div class="block">
+          <h2>
+            Today<span class="sp"></span
+            ><button class="btn small ghost" id="addTaskBtn">Add</button>
+          </h2>
+          <div id="taskList"></div>
+        </div>
+
+        <div class="block" id="notesBlock">
+          <h2>Notes to yourself</h2>
+          <div class="sub" style="margin-bottom: 10px">
+            Written when you're steady. Shown when you're not.
+          </div>
+          <div id="noteList"></div>
+          <button class="btn small ghost" id="addNoteBtn" style="margin-top: 10px">
+            Add a note
+          </button>
+        </div>
+
+        <div class="foot">
+          Everything you enter stays in this browser on this device. Nothing is uploaded, with one
+          exception: messages you send in Talk go to Claude to get a reply (see Setup). This app is
+          not treatment and not a crisis service. If you're in danger right now, call or text 988,
+          or call 911.
+        </div>
+      </div>
+
+      <!-- ================= TALK ================= -->
+      <div id="view-talk" class="stack hide">
+        <div class="thread" id="thread" aria-live="polite"></div>
+        <div class="composer">
+          <textarea
+            class="field"
+            id="chatBox"
+            rows="1"
+            placeholder="What's going on?"
+            aria-label="Message"
+          ></textarea>
+          <button class="send" id="sendBtn" aria-label="Send">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M5 12h14M13 6l6 6-6 6" />
+            </svg>
+          </button>
+        </div>
+        <div class="foot" id="chatFoot"></div>
+      </div>
+
+      <!-- ================= PLAN ================= -->
+      <div id="view-plan" class="stack hide">
+        <div>
+          <div class="lede">Hard things, in small pieces.</div>
+          <div class="sub">
+            Pick one. Send the steps to today's list, or walk them one at a time.
+          </div>
+        </div>
+        <div id="playbooks"></div>
+        <div class="foot">
+          These are starting points, not rules. Change the steps to fit how you actually do things —
+          the point is only to make the first move small enough that you'll take it.
+        </div>
+      </div>
+
+      <!-- ================= CARE ================= -->
+      <div id="view-care" class="stack hide">
+        <div>
+          <div class="lede">Reach a real clinician.</div>
+          <div class="sub">
+            Pick what you need. It writes the opening line and puts your details on screen, then
+            dials.
+          </div>
+        </div>
+
+        <div class="block">
+          <h2>What do you need?</h2>
+          <div class="tiles" id="reasonTiles"></div>
+        </div>
+
+        <div class="block">
+          <h2>
+            Your care team<span class="sp"></span
+            ><button class="btn small ghost" id="addProvBtn">Add</button>
+          </h2>
+          <div id="provList"></div>
+        </div>
+
+        <div class="block">
+          <h2>If it can't wait</h2>
+          <div class="ladder" id="ladder"></div>
+          <div class="sub" style="margin-top: 11px" id="ladderNote"></div>
+        </div>
+
+        <div class="block">
+          <h2>Recent calls</h2>
+          <div id="callLog"></div>
+        </div>
+
+        <div class="foot">
+          This app doesn't give medical advice and never will. Its whole job here is to get you to
+          someone who can — faster, and with less standing in the way.
+        </div>
+      </div>
+    </main>
+
+    <nav class="rail" aria-label="Main">
+      <div class="rail-inner">
+        <button class="tab" data-view="today" aria-current="page">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            aria-hidden="true"
+          >
+            <rect x="3" y="5" width="18" height="16" rx="2" />
+            <path d="M16 3v4M8 3v4M3 11h18" />
+          </svg>
+          Today
+        </button>
+        <button class="tab" data-view="talk">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            aria-hidden="true"
+          >
+            <path
+              d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.6-.8L3 21l1.9-5.1A8.3 8.3 0 0 1 4 11.5a8.5 8.5 0 0 1 17 0z"
+            />
+          </svg>
+          Talk
+        </button>
+        <button class="tab" data-view="plan">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            aria-hidden="true"
+          >
+            <path d="M9 6h11M9 12h11M9 18h11" />
+            <path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2" />
+          </svg>
+          Plan
+        </button>
+        <button class="tab" data-view="care">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            aria-hidden="true"
+          >
+            <path
+              d="M5.6 3.5h3l1.5 3.7-1.9 1.1a11 11 0 0 0 5.5 5.5l1.1-1.9 3.7 1.5v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 3.6 5.7a2 2 0 0 1 2-2.2z"
+            />
+            <path d="M15 3a6 6 0 0 1 6 6" />
+          </svg>
+          Care
+        </button>
+        <button class="ground-btn" id="groundBtn">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M12 3v18M5 10l7-7 7 7" />
+            <path d="M4 21h16" />
+          </svg>
+          Ground me
+        </button>
+      </div>
+    </nav>
+
+    <!-- Grounding overlay -->
+    <div class="ground" id="ground" role="dialog" aria-modal="true" aria-label="Grounding">
+      <div class="gtop">
+        <button class="iconbtn" id="gBack">Back</button>
+        <div class="sp"></div>
+        <button
+          class="iconbtn"
+          id="gCrisis"
+          style="border-color: var(--alarm); color: var(--alarm)"
+        >
+          Get help
+        </button>
+        <button class="iconbtn" id="gClose" aria-label="Close">Close</button>
+      </div>
+      <div class="gbody" id="gBody"></div>
+    </div>
+
+    <!-- Call screen -->
+    <div class="ground" id="call" role="dialog" aria-modal="true" aria-label="Making the call">
+      <div class="gtop">
+        <button class="iconbtn" id="cBack">Back</button>
+        <div class="sp"></div>
+        <button
+          class="iconbtn"
+          id="cCrisis"
+          style="border-color: var(--alarm); color: var(--alarm)"
+        >
+          Crisis line
+        </button>
+        <button class="iconbtn" id="cClose" aria-label="Close">Close</button>
+      </div>
+      <div class="cbody" id="cBody"></div>
+    </div>
+
+    <!-- Sheets -->
+    <div class="sheet-bg" id="sheetBg"><div class="sheet" id="sheet"></div></div>
+
+    <!-- PIN lock -->
+    <div class="ground lock" id="lock" role="dialog" aria-modal="true" aria-label="Locked">
+      <div class="gbody" id="lockBody"></div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,92 @@
+import type { PROVIDER_ROLES } from "../shared/protocol.js";
+
+export type ProviderRole = (typeof PROVIDER_ROLES)[number];
+
+export interface Medication {
+  id: string;
+  name: string;
+  dose: string;
+  /** 24-hour "HH:MM" times of day. */
+  times: string[];
+  /** Day ("YYYY-MM-DD") -> the times marked taken that day. */
+  log: Record<string, string[]>;
+}
+
+export interface Task {
+  id: string;
+  title: string;
+  note: string;
+  done: boolean;
+  day: string;
+}
+
+export interface Contact {
+  name: string;
+  phone: string;
+}
+
+export interface Provider {
+  id: string;
+  name: string;
+  role: ProviderRole;
+  phone: string;
+  ext: string;
+  note: string;
+}
+
+export interface CallLogEntry {
+  t: number;
+  who: string;
+  reason: string;
+  spokeTo: string;
+  outcome: string;
+}
+
+export interface Checkin {
+  t: number;
+  v: number;
+}
+
+export interface ChatMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export type ThemeSetting = "system" | "light" | "dark";
+export type BreathPattern = "exhale" | "box";
+
+export interface Settings {
+  theme: ThemeSetting;
+  detect: boolean;
+  autoGround: boolean;
+  notify: boolean;
+  breathPattern: BreathPattern;
+  name: string;
+  dob: string;
+  patientId: string;
+  /** Shows VA / veterans resources in the Care tab. The crisis sheet always shows them. */
+  veteran: boolean;
+  /** Lets the Talk tab send a short summary of meds, tasks and care team along with messages. */
+  shareWithChat: boolean;
+  /** Minutes in the background before the PIN screen comes back. */
+  lockMinutes: number;
+  welcomed: boolean;
+  hideGettingStarted: boolean;
+  triedGround: boolean;
+}
+
+export interface AppState {
+  meds: Medication[];
+  tasks: Task[];
+  notes: string[];
+  contacts: Contact[];
+  providers: Provider[];
+  calllog: CallLogEntry[];
+  /** Grounding technique id -> how much it has helped. */
+  helped: Record<string, number>;
+  checkins: Checkin[];
+  settings: Settings;
+  chat: ChatMessage[];
+  /** True while the app is showing the built-in sample data. */
+  sample: boolean;
+}

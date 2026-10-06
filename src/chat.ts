@@ -1,0 +1,329 @@
+import type {
+  ChatBlock,
+  ChatErrorBody,
+  ChatErrorCode,
+  ChatRequestBody,
+  ChatResponseBody,
+  ChatTurn,
+} from "../shared/protocol.js";
+import { buildHistory } from "./chatHistory.js";
+import { runTool } from "./chatTools.js";
+import { scanText } from "./crisis.js";
+import { $, el } from "./dom.js";
+import { openCrisis } from "./help.js";
+import { currentView, onViewShown } from "./nav.js";
+import { Signals } from "./signals.js";
+import { fmtTime } from "./time.js";
+import { medTakenToday } from "./medStatus.js";
+import { save, state } from "./store.js";
+
+const MAX_TOOL_ROUNDS = 4;
+const MAX_MESSAGE_CHARS = 3500;
+const MAX_CONTEXT_CHARS = 3800;
+
+type FailureCode = ChatErrorCode | "offline";
+
+class ChatFailure extends Error {
+  constructor(readonly code: FailureCode) {
+    super(code);
+  }
+}
+
+let busy = false;
+
+/* ---------- what the chat is told about the app (only if the person allows it) ---------- */
+
+export function buildContext(now: Date = new Date()): string {
+  const lines = [
+    `Local time: ${now.toLocaleString(undefined, { weekday: "long", hour: "numeric", minute: "2-digit" })}`,
+  ];
+  if (!state.settings.shareWithChat) return lines.join("\n");
+
+  const meds =
+    state.meds
+      .map((m) => {
+        const taken = m.times.filter((t) => medTakenToday(m, t)).length;
+        return `- ${m.name}${m.dose ? ` (${m.dose})` : ""} at ${m.times.map(fmtTime).join(", ")} — today: ${taken} of ${m.times.length} taken`;
+      })
+      .join("\n") || "- none saved";
+  const tasks =
+    state.tasks
+      .filter((t) => !t.done)
+      .slice(0, 12)
+      .map((t) => `- ${t.title}`)
+      .join("\n") || "- none";
+  const team =
+    state.providers.map((p) => `- ${p.name} (${p.role})`).join("\n") || "- nobody saved yet";
+  const recent = state.calllog
+    .slice(-3)
+    .map(
+      (c) =>
+        `- ${new Date(c.t).toLocaleDateString(undefined, { month: "short", day: "numeric" })}: ${c.who}${c.reason ? ` about ${c.reason}` : ""}${c.outcome ? ` — ${c.outcome}` : ""}`,
+    )
+    .join("\n");
+
+  return [
+    ...lines,
+    state.settings.name ? `They go by: ${state.settings.name}` : "Name not set.",
+    `Medications:\n${meds}`,
+    `Open tasks:\n${tasks}`,
+    `Care team saved in the app:\n${team}`,
+    recent ? `Calls they already made:\n${recent}` : "No calls logged.",
+    `App's own read on how they're doing right now: ${Signals.band}.`,
+  ]
+    .join("\n")
+    .slice(0, MAX_CONTEXT_CHARS);
+}
+
+/* ---------- talking to the server ---------- */
+
+async function postChat(body: ChatRequestBody): Promise<ChatResponseBody> {
+  let response: Response;
+  try {
+    response = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new ChatFailure("offline");
+  }
+  if (!response.ok) {
+    let code: ChatErrorCode = "upstream";
+    try {
+      const failure = (await response.json()) as Partial<ChatErrorBody>;
+      if (failure.error) code = failure.error;
+    } catch {
+      // A non-JSON error page (for example a 404 when no server is attached) means "not set up".
+      if (response.status === 404) code = "not_configured";
+    }
+    throw new ChatFailure(code);
+  }
+  return (await response.json()) as ChatResponseBody;
+}
+
+const isText = (b: ChatBlock): b is Extract<ChatBlock, { type: "text" }> => b.type === "text";
+const isToolUse = (b: ChatBlock): b is Extract<ChatBlock, { type: "tool_use" }> =>
+  b.type === "tool_use";
+
+interface Reply {
+  text: string;
+  actions: string[];
+}
+
+/** Ask Claude, run any app actions it requests, and keep going until it has a final answer. */
+async function converse(history: ChatTurn[], crisis: boolean): Promise<Reply> {
+  const turns = [...history];
+  const context = buildContext();
+  const texts: string[] = [];
+  const actions: string[] = [];
+
+  for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
+    const response = await postChat({ messages: turns, context, crisis });
+    const text = response.content
+      .filter(isText)
+      .map((b) => b.text)
+      .join("")
+      .trim();
+    if (text) texts.push(text);
+
+    if (response.stopReason === "refusal") {
+      texts.push(
+        "I can't answer that one. If things are hard right now, the Ground me button is at the bottom.",
+      );
+      break;
+    }
+    const toolCalls = response.content.filter(isToolUse);
+    if (response.stopReason !== "tool_use" || toolCalls.length === 0) break;
+
+    // Echo the assistant turn back exactly as received (including any thinking blocks).
+    turns.push({ role: "assistant", content: response.content });
+    const results: ChatBlock[] = toolCalls.map((call) => {
+      const outcome = runTool(call.name, call.input);
+      if (outcome.summary) actions.push(outcome.summary);
+      return {
+        type: "tool_result",
+        tool_use_id: call.id,
+        content: outcome.result,
+        ...(outcome.isError ? { is_error: true } : {}),
+      };
+    });
+    turns.push({ role: "user", content: results });
+  }
+  return { text: texts.join("\n\n"), actions };
+}
+
+/* ---------- replies when the server can't be reached ---------- */
+
+/** A canned pointer to the right tab when the chat service is unavailable, or null if nothing fits. */
+export function fallbackReply(text: string): string | null {
+  if (scanText(text).strong.length) {
+    return "Sounds like it's ramping up. I'd stop typing and hit Ground me at the bottom of the screen — breathing first, then five senses. It's all offline, it starts instantly.\n\nI'm here when you're back.";
+  }
+  if (
+    /\b(refill|out of|ran out|side effect|dose|doctor|clinician|psychiatrist|prescriber|pharmacy|nurse|appointment)\b/i.test(
+      text,
+    )
+  ) {
+    return "That's one for a person, not me. The Care tab has it: pick what you need, and it writes the opening line and puts your name, date of birth, patient number and medication list on screen before you dial.";
+  }
+  if (/\b(remind|reminder|medication|med|pill)\b/i.test(text)) {
+    return "Add it under Medication on the Today tab and it'll show up every day with a nudge when it's due. Hit Add next to the heading.";
+  }
+  if (/\b(store|shop|grocery|call|phone|sleep|crowd|out the door|leave the house)\b/i.test(text)) {
+    return "The Plan tab has step-by-step walkthroughs for exactly that — the store, appointments, phone calls, sleep, getting out the door, and loud crowded places. You can send the steps straight to today's list.";
+  }
+  return null;
+}
+
+const FAILURE_NOTES: Record<FailureCode, string> = {
+  not_configured:
+    "Talk isn't switched on for this copy of the app, so I can only point you to the other tabs.",
+  bad_request: "Something about that message didn't go through. Try shorter, or try again.",
+  rate_limited:
+    "That's as much as I can answer for the moment. Give it a few minutes. Everything else in the app still works.",
+  upstream:
+    "The conversation service had a problem. Try again in a moment. Everything else in the app still works.",
+  offline:
+    "You seem to be offline, so I can't answer. Ground me, Plan and your medications all work without a connection.",
+};
+
+/* ---------- the Talk tab ---------- */
+
+function scrollThread(): void {
+  if (currentView() !== "talk") return;
+  window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+}
+
+function addMessage(role: "user" | "assistant", text: string, actions: string[] = []): HTMLElement {
+  const bubble = el("div", `msg ${role === "user" ? "you" : "six"}`);
+  bubble.textContent = text;
+  if (actions.length) bubble.appendChild(el("div", "did", actions.join("\n")));
+  $("#thread").appendChild(bubble);
+  scrollThread();
+  return bubble;
+}
+
+function renderChatHistory(): void {
+  const thread = $("#thread");
+  thread.innerHTML = "";
+  if (!state.chat.length) {
+    const intro = el("div", "msg six");
+    intro.textContent =
+      "I can help you get through the day — medications, appointments, the stuff that's easy to put off, or just talking it out.\n\nIf you want something broken into steps, tell me what it is. If you'd rather not type, the Ground me button at the bottom works without saying a word.";
+    thread.appendChild(intro);
+    return;
+  }
+  for (const message of state.chat) addMessage(message.role, message.content);
+}
+
+function setChatFoot(): void {
+  $("#chatFoot").textContent =
+    "What you type here is sent to Claude, an AI made by Anthropic, through this app's server to write a reply. This app's server doesn't store it. " +
+    (state.settings.shareWithChat
+      ? "A short summary of your medications, tasks and care team goes along so replies can be specific; you can turn that off in Setup. "
+      : "Your medications and tasks are not shared (Setup). ") +
+    "Claude can be wrong and can't give medical advice. Ground me and everything else here work without a connection.";
+}
+
+function noteTypingBehavior(box: HTMLTextAreaElement): void {
+  const keyTimes: number[] = [];
+  let backspaces = 0;
+  let characters = 0;
+  box.addEventListener("keydown", (event) => {
+    const now = Date.now();
+    keyTimes.push(now);
+    if (keyTimes.length > 50) keyTimes.shift();
+    if (event.key === "Backspace") backspaces++;
+    else if (event.key.length === 1) characters++;
+
+    if (keyTimes.length >= 14) {
+      const span = now - (keyTimes[keyTimes.length - 14] ?? now);
+      if (span < 1700) Signals.add("fast", "Typing fast", 13);
+    }
+    if (characters + backspaces > 45) {
+      if (backspaces / (characters + backspaces) > 0.34)
+        Signals.add("erase", "Starting and deleting", 12);
+      characters = 0;
+      backspaces = 0;
+    }
+  });
+}
+
+async function sendChat(): Promise<void> {
+  const box = $<HTMLTextAreaElement>("#chatBox");
+  const text = box.value.trim().slice(0, MAX_MESSAGE_CHARS);
+  if (!text || busy) return;
+
+  const scan = scanText(text);
+  if (scan.strong.length) Signals.add("words", "Words in your message: things escalating", 30);
+  else if (scan.mild.length >= 2) Signals.add("words", "A few hard things mentioned", 15);
+  else if (scan.mild.length === 1) Signals.add("words", "Something hard mentioned", 8);
+
+  box.value = "";
+  box.style.height = "auto";
+  if ($("#thread").children.length === 1 && !state.chat.length) $("#thread").innerHTML = "";
+  addMessage("user", text);
+  state.chat.push({ role: "user", content: text });
+  if (state.chat.length > 40) state.chat = state.chat.slice(-40);
+  save();
+
+  // Crisis language is handled by the page itself, deterministically. It never waits on a model.
+  if (scan.crisis) {
+    openCrisis();
+    const note =
+      "I put the crisis lines on your screen. Call or text 988 (veterans press 1) — someone is there right now, any hour.\n\nI'm not going anywhere either.";
+    addMessage("assistant", note);
+    state.chat.push({ role: "assistant", content: note });
+    save();
+  }
+
+  busy = true;
+  $<HTMLButtonElement>("#sendBtn").disabled = true;
+  const bubble = addMessage("assistant", "Thinking…");
+  bubble.classList.add("typing");
+
+  try {
+    const reply = await converse(buildHistory(state.chat), scan.crisis);
+    const finalText = reply.text || "—";
+    bubble.classList.remove("typing");
+    bubble.textContent = finalText;
+    if (reply.actions.length) bubble.appendChild(el("div", "did", reply.actions.join("\n")));
+    state.chat.push({ role: "assistant", content: finalText });
+  } catch (error) {
+    const code = error instanceof ChatFailure ? error.code : "upstream";
+    const pointer = code === "not_configured" || code === "offline" ? fallbackReply(text) : null;
+    const fallback = pointer ? `${pointer}\n\n` : "";
+    bubble.classList.remove("typing");
+    bubble.textContent = fallback + FAILURE_NOTES[code];
+    state.chat.push({ role: "assistant", content: bubble.textContent });
+  } finally {
+    busy = false;
+    $<HTMLButtonElement>("#sendBtn").disabled = false;
+    save();
+    scrollThread();
+  }
+}
+
+export function initChat(): void {
+  const box = $<HTMLTextAreaElement>("#chatBox");
+  box.maxLength = MAX_MESSAGE_CHARS;
+  $("#sendBtn").onclick = () => void sendChat();
+  box.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      void sendChat();
+    }
+  });
+  box.addEventListener("input", () => {
+    box.style.height = "auto";
+    box.style.height = `${Math.min(140, box.scrollHeight)}px`;
+  });
+  noteTypingBehavior(box);
+  renderChatHistory();
+  setChatFoot();
+  onViewShown("talk", () => {
+    setChatFoot();
+    setTimeout(scrollThread, 30);
+  });
+}

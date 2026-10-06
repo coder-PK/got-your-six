@@ -1,0 +1,58 @@
+import "@fontsource/newsreader/latin-300-italic.css";
+import "@fontsource/newsreader/latin-300.css";
+import "@fontsource/newsreader/latin-400.css";
+import "@fontsource/public-sans/latin-400.css";
+import "@fontsource/public-sans/latin-500.css";
+import "@fontsource/public-sans/latin-600.css";
+import "@fontsource/public-sans/latin-700.css";
+import "./styles.css";
+
+import { initCare } from "./care.js";
+import { initChat } from "./chat.js";
+import { initGround } from "./ground.js";
+import { initLock, isLocked } from "./lockScreen.js";
+import { initNav } from "./nav.js";
+import { openWelcome } from "./onboarding.js";
+import { initSheets } from "./overlay.js";
+import { renderPlaybooks } from "./playbooks.js";
+import { registerServiceWorker } from "./pwa.js";
+import { startReminders } from "./reminders.js";
+import { initSetup } from "./setup.js";
+import { Signals } from "./signals.js";
+import { initSignalsUi, refreshSignalsUi } from "./signalsUi.js";
+import { flushSave, load, state, subscribe } from "./store.js";
+import { applyTheme } from "./theme.js";
+import { initToday, renderToday } from "./today.js";
+
+load();
+applyTheme();
+Signals.enabled = state.settings.detect;
+
+// Cover the screen first if a PIN is set, before anything is drawn.
+initLock();
+
+initSheets();
+initNav();
+initGround();
+initToday();
+initCare();
+renderPlaybooks();
+initChat();
+initSignalsUi();
+initSetup();
+
+subscribe(refreshSignalsUi);
+startReminders(() => {
+  renderToday();
+  Signals.recompute();
+});
+
+// Write pending changes right away if the page is being hidden or closed.
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") flushSave();
+});
+window.addEventListener("pagehide", flushSave);
+
+registerServiceWorker();
+
+if (!state.settings.welcomed && !isLocked()) openWelcome();

@@ -1,0 +1,59 @@
+# Got Your Six
+
+A daily-life companion for people with PTSD who find ordinary tasks hard. It's a web app you can install to a phone's home screen.
+
+- **Today**: medications (with a due-now card), a task list, a quick check-in, and notes to your future self.
+- **Talk**: a chat with Claude that can add tasks and medications, open the call screen, or open the grounding tools.
+- **Plan**: hard situations (the store, an appointment, a phone call, sleep, getting out the door, crowds) cut into small steps.
+- **Care**: picks the reason you need to call a clinician, writes the opening sentence, and puts your name, date of birth and medication list on screen before you dial.
+- **Ground me**: breathing, five senses, orienting, muscle release and "change the room". Works with no connection.
+
+It is a self-management tool, not treatment, not medical advice, and not a crisis service. The crisis screen (988, 911, and the Veterans Crisis Line) is reachable from every full-screen surface.
+
+## Privacy
+
+Everything you enter is stored in your browser (`localStorage`) on your device. The one thing that leaves it is what you type in **Talk**: those messages go to Claude through this app's server function, which does not store them. A short summary of medications, tasks and care team goes along unless the person turns that off in Setup. An optional PIN screen covers the app, but it is a privacy cover, not encryption.
+
+## Run it on your computer
+
+You need [Node.js](https://nodejs.org) 20 or newer.
+
+```bash
+npm install
+npm run dev
+```
+
+Open the address it prints (usually http://localhost:5173). Everything works except Talk's real replies until you add an API key:
+
+1. Copy `.env.example` to `.env.local`.
+2. Put your Anthropic API key after `ANTHROPIC_API_KEY=`. Never commit this file (git already ignores it).
+3. Restart `npm run dev`.
+
+## Test
+
+```bash
+npm test          # unit tests (crisis detection, signals, backups, PIN, reminders, chat server)
+npm run typecheck # TypeScript, strict
+npm run build     # typecheck + production build into dist/
+```
+
+## Deploy (Vercel)
+
+The app is static files plus one serverless function (`api/chat.ts`).
+
+1. Sign in at [vercel.com](https://vercel.com) with GitHub and import this repository. The Vite settings are detected automatically.
+2. Under **Settings → Environment Variables** add `ANTHROPIC_API_KEY` (and optionally `CHAT_MODEL`, see `.env.example`).
+3. Deploy. Every push to `main` redeploys.
+4. In the Anthropic Console, set a monthly spend limit for the key. The function limits each visitor to 60 requests per 10 minutes, but a spend limit is the real safety net.
+
+## How it's built
+
+| Path         | What it is                                                                                                |
+| ------------ | --------------------------------------------------------------------------------------------------------- |
+| `src/`       | The app (TypeScript, no framework). `store.ts` holds the one copy of state; views redraw after `save()`. |
+| `server/`    | The chat function's logic: request checks, rate limit, the call to Claude (official SDK).                 |
+| `api/`       | The thin Vercel entry point for `/api/chat`.                                                              |
+| `shared/`    | Types shared by the browser and the server.                                                               |
+| `public/`    | Web app manifest, service worker (offline), icons. `scripts/make-icons.mjs` redraws the icons.            |
+
+Medication reminders: while the app is open it shows a "Due now" card and (if allowed) a notification. For alerts when it's closed, Setup and the Medication card can download a `.ics` calendar file with one daily alarm per time. True push notifications while the app is closed would need a server that schedules them and are not built yet.
