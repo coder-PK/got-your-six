@@ -1,17 +1,22 @@
 import { openMedCall } from "./care.js";
+import { celebrate, MESSAGES, pickMessage } from "./celebrate.js";
 import { $, $$, CHECK_ICON, el } from "./dom.js";
 import { openAddMed, openAddNote, openAddTask } from "./forms.js";
 import { openGround } from "./ground.js";
-import { medTakenToday } from "./medStatus.js";
+import { allDosesTaken, doseTiming, medStreak, medTakenToday } from "./medStatus.js";
 import { show } from "./nav.js";
 import { leaveSampleData } from "./onboarding.js";
 import { downloadMedicationCalendar } from "./reminders.js";
 import { Signals } from "./signals.js";
 import { save, state, storageWorks, subscribe } from "./store.js";
+import { taskProgress, todaysTasks } from "./taskStatus.js";
 import { fmtTime, nowMins, toMins, todayKey } from "./time.js";
-import type { Medication } from "./types.js";
+import { toast } from "./toast.js";
+import type { Medication, Task } from "./types.js";
 
 let checkinSkipped = false;
+/** The item just checked off, so the redraw can animate its check box. */
+let justChecked: string | null = null;
 
 function renderGreeting(): void {
   const hour = new Date().getHours();
@@ -35,23 +40,119 @@ function renderGreeting(): void {
   });
 }
 
-function toggleMed(med: Medication, time: string): void {
-  const key = todayKey();
-  const taken = med.log[key] ?? [];
-  const index = taken.indexOf(time);
-  if (index >= 0) taken.splice(index, 1);
-  else taken.push(time);
-  med.log[key] = taken;
+/** Save a change and redraw, animating the check box for `key`. */
+function saveWithPop(key: string): void {
+  justChecked = key;
   save();
+  justChecked = null;
 }
 
-function checkButton(pressed: boolean, label: string, onClick: () => void): HTMLButtonElement {
+function setDoseTaken(med: Medication, time: string, taken: boolean): void {
+  const key = todayKey();
+  const times = (med.log[key] ?? []).filter((t) => t !== time);
+  if (taken) times.push(time);
+  med.log[key] = times;
+}
+
+function toggleMed(med: Medication, time: string, from: DOMRect): void {
+  if (medTakenToday(med, time)) {
+    setDoseTaken(med, time, false);
+    save();
+    return;
+  }
+  setDoseTaken(med, time, true);
+  saveWithPop(`med:${med.id}:${time}`);
+
+  if (allDosesTaken(state.meds, todayKey())) {
+    const streak = medStreak(state.meds);
+    const message =
+      streak >= 2
+        ? `Every dose today, taken. That's ${streak} days in a row.`
+        : "Every dose today, taken.";
+    celebrate(message, "big", from);
+    return;
+  }
+  const timing = doseTiming(time);
+  if (timing === "on-time") celebrate(pickMessage(MESSAGES.doseOnTime), "small", from);
+  else if (timing === "late") toast(`${med.name} taken. Late still counts.`);
+  else {
+    // More than an hour early is often a mis-tap, so make it easy to take back.
+    toast(`${med.name} marked taken. It isn't due until ${fmtTime(time)}.`, {
+      action: {
+        label: "Undo",
+        run: () => {
+          setDoseTaken(med, time, false);
+          save();
+        },
+      },
+    });
+  }
+}
+
+function toggleTask(task: Task, from: DOMRect): void {
+  task.done = !task.done;
+  if (!task.done) {
+    save();
+    return;
+  }
+  saveWithPop(`task:${task.id}`);
+  const { done, total } = taskProgress(state.tasks, todayKey());
+  if (total >= 2 && done === total) celebrate("Everything on today's list is done.", "big", from);
+  else celebrate(pickMessage(MESSAGES.taskDone), "small", from);
+}
+
+/** Remove something from a list, with a few seconds to take it back. */
+function removeWithUndo<T>(list: T[], item: T, message: string): void {
+  const index = list.indexOf(item);
+  if (index < 0) return;
+  list.splice(index, 1);
+  save();
+  toast(message, {
+    action: {
+      label: "Undo",
+      run: () => {
+        list.splice(Math.min(index, list.length), 0, item);
+        save();
+      },
+    },
+  });
+}
+
+function checkButton(
+  pressed: boolean,
+  label: string,
+  key: string,
+  onClick: (from: DOMRect) => void,
+): HTMLButtonElement {
   const button = el("button", "check");
   button.setAttribute("aria-pressed", String(pressed));
   button.setAttribute("aria-label", label);
   button.innerHTML = CHECK_ICON;
-  button.onclick = onClick;
+  if (pressed && key === justChecked) button.classList.add("pop");
+  button.onclick = () => onClick(button.getBoundingClientRect());
   return button;
+}
+
+function renderStreak(): void {
+  const chip = $("#medStreak");
+  const streak = medStreak(state.meds);
+  chip.classList.toggle("hide", streak < 2);
+  chip.textContent = `${streak}-day streak`;
+  chip.title = "Days in a row with every dose taken";
+}
+
+function renderTaskProgress(): void {
+  const { done, total } = taskProgress(state.tasks, todayKey());
+  const count = $("#taskCount");
+  const bar = $("#taskProgress");
+  const allDone = total > 0 && done === total;
+  count.classList.toggle("hide", total === 0);
+  bar.classList.toggle("hide", total === 0);
+  count.classList.toggle("all-done", allDone);
+  count.textContent = allDone ? `All ${total} done` : `${done} of ${total}`;
+  bar.setAttribute("aria-valuemax", String(total));
+  bar.setAttribute("aria-valuenow", String(done));
+  $("i", bar).style.width = total ? `${(done / total) * 100}%` : "0";
 }
 
 function renderMeds(): void {
@@ -76,11 +177,13 @@ function renderMeds(): void {
 
   for (const { med, time } of rows) {
     const taken = medTakenToday(med, time);
-    const item = el("div", `item${taken ? " done" : ""}`);
+    const key = `med:${med.id}:${time}`;
+    const item = el("div", `item${taken ? " done" : ""}${key === justChecked ? " just-done" : ""}`);
     const check = checkButton(
       taken,
       `${taken ? "Mark not taken" : "Mark taken"}: ${med.name} at ${fmtTime(time)}`,
-      () => toggleMed(med, time),
+      key,
+      (from) => toggleMed(med, time, from),
     );
     const body = el("div", "body");
     body.appendChild(el("div", "t", med.name + (med.dose ? ` · ${med.dose}` : "")));
@@ -118,7 +221,7 @@ function renderTasks(): void {
   const list = $("#taskList");
   list.innerHTML = "";
   const today = todayKey();
-  const tasks = state.tasks.filter((t) => !t.day || t.day === today || !t.done);
+  const tasks = todaysTasks(state.tasks, today);
   if (!tasks.length) {
     list.appendChild(
       el(
@@ -130,24 +233,23 @@ function renderTasks(): void {
     return;
   }
   for (const task of tasks) {
-    const item = el("div", `item${task.done ? " done" : ""}`);
+    const key = `task:${task.id}`;
+    const item = el(
+      "div",
+      `item${task.done ? " done" : ""}${key === justChecked ? " just-done" : ""}`,
+    );
     const check = checkButton(
       task.done,
       `${task.done ? "Mark not done" : "Mark done"}: ${task.title}`,
-      () => {
-        task.done = !task.done;
-        save();
-      },
+      key,
+      (from) => toggleTask(task, from),
     );
     const body = el("div", "body");
     body.appendChild(el("div", "t", task.title));
     if (task.note) body.appendChild(el("div", "m", task.note));
     const remove = el("button", "xbtn", "×");
     remove.setAttribute("aria-label", `Remove ${task.title}`);
-    remove.onclick = () => {
-      state.tasks = state.tasks.filter((t) => t.id !== task.id);
-      save();
-    };
+    remove.onclick = () => removeWithUndo(state.tasks, task, `Removed “${task.title}”.`);
     item.append(check, body, remove);
     list.appendChild(item);
   }
@@ -166,7 +268,7 @@ function renderNotes(): void {
     );
     return;
   }
-  state.notes.forEach((note, index) => {
+  for (const note of state.notes) {
     const item = el("div", "item");
     const body = el("div", "body");
     const quote = el("div", "t", note);
@@ -174,13 +276,10 @@ function renderNotes(): void {
     body.appendChild(quote);
     const remove = el("button", "xbtn", "×");
     remove.setAttribute("aria-label", "Remove note");
-    remove.onclick = () => {
-      state.notes.splice(index, 1);
-      save();
-    };
+    remove.onclick = () => removeWithUndo(state.notes, note, "Note removed.");
     item.append(body, remove);
     list.appendChild(item);
-  });
+  }
 }
 
 function renderDue(): void {
@@ -198,7 +297,9 @@ function renderDue(): void {
   box.appendChild(el("h2", undefined, "Due now"));
   for (const { med, time } of due) {
     const item = el("div", "item");
-    const check = checkButton(false, `Mark taken: ${med.name}`, () => toggleMed(med, time));
+    const check = checkButton(false, `Mark taken: ${med.name}`, `med:${med.id}:${time}`, (from) =>
+      toggleMed(med, time, from),
+    );
     const body = el("div", "body");
     body.appendChild(el("div", "t", med.name + (med.dose ? ` · ${med.dose}` : "")));
     body.appendChild(el("div", "m", `Scheduled for ${fmtTime(time)}`));
@@ -309,7 +410,9 @@ export function renderToday(): void {
   renderDue();
   renderCheckin();
   renderMeds();
+  renderStreak();
   renderTasks();
+  renderTaskProgress();
   renderNotes();
 }
 

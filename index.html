@@ -69,7 +69,7 @@
 
         <div class="block">
           <h2>
-            Medication<span class="sp"></span
+            Medication<span class="streak-chip hide" id="medStreak"></span><span class="sp"></span
             ><button class="btn small ghost" id="addMedBtn">Add</button>
           </h2>
           <div id="medList"></div>
@@ -78,9 +78,18 @@
 
         <div class="block">
           <h2>
-            Today<span class="sp"></span
+            Today<span class="count-chip hide" id="taskCount"></span><span class="sp"></span
             ><button class="btn small ghost" id="addTaskBtn">Add</button>
           </h2>
+          <div
+            class="progress hide"
+            id="taskProgress"
+            role="progressbar"
+            aria-label="Today's list"
+            aria-valuemin="0"
+          >
+            <i></i>
+          </div>
           <div id="taskList"></div>
         </div>
 

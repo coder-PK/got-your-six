@@ -1,4 +1,5 @@
 import { createBackup, parseBackup } from "./backup.js";
+import { playChime } from "./celebrate.js";
 import { $, el } from "./dom.js";
 import { isValidPin, hasPin, removePin, setPin } from "./lock.js";
 import { lockNow } from "./lockScreen.js";
@@ -371,6 +372,29 @@ export function openSetup(): void {
         (checked) => {
           state.settings.veteran = checked;
           save();
+        },
+      ),
+    );
+    watch.appendChild(
+      toggleRow(
+        "Celebrate when I take a dose or finish a task",
+        "A little confetti and a kind word. Off means just a short message. It stays still if your device is set to reduce motion.",
+        state.settings.celebrations,
+        (checked) => {
+          state.settings.celebrations = checked;
+          save();
+        },
+      ),
+    );
+    watch.appendChild(
+      toggleRow(
+        "Play a soft chime with celebrations",
+        "Off by default so the app never makes a sudden sound.",
+        state.settings.chime,
+        (checked) => {
+          state.settings.chime = checked;
+          save();
+          if (checked) playChime("small");
         },
       ),
     );

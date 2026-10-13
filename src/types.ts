@@ -73,6 +73,10 @@ export interface Settings {
   welcomed: boolean;
   hideGettingStarted: boolean;
   triedGround: boolean;
+  /** Confetti and a kind message when a dose is taken or a task is finished. */
+  celebrations: boolean;
+  /** A soft chime with celebrations. Off by default so nothing makes a sudden sound. */
+  chime: boolean;
 }
 
 export interface AppState {

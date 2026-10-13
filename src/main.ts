@@ -15,6 +15,7 @@ import { initNav } from "./nav.js";
 import { openWelcome } from "./onboarding.js";
 import { initSheets } from "./overlay.js";
 import { renderPlaybooks } from "./playbooks.js";
+import { initPressFeedback } from "./pressFeedback.js";
 import { registerServiceWorker } from "./pwa.js";
 import { startReminders } from "./reminders.js";
 import { initSetup } from "./setup.js";
@@ -32,6 +33,7 @@ Signals.enabled = state.settings.detect;
 initLock();
 
 initSheets();
+initPressFeedback();
 initNav();
 initGround();
 initToday();

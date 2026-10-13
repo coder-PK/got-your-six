@@ -31,6 +31,8 @@ export function defaultSettings(): Settings {
     welcomed: false,
     hideGettingStarted: false,
     triedGround: false,
+    celebrations: true,
+    chime: false,
   };
 }
 
@@ -165,6 +167,8 @@ function parseSettings(raw: unknown): Settings {
     "welcomed",
     "hideGettingStarted",
     "triedGround",
+    "celebrations",
+    "chime",
   ] as const;
   for (const key of flags) {
     const value = raw[key];

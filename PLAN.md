@@ -12,6 +12,19 @@ Milestone: a classmate opens a link, taps "Try with sample data", and can use al
 
 (Nothing is marked done until the student has tried it in the running app.)
 
+- 2026-10-13 — Finishing a task celebrates: the check pops, the row glows, confetti, a short encouraging message, and a "2 of 3" count with a progress bar on Today. Student tried it with sample data.
+
+## Built, waiting for the student to try (2026-10-13)
+
+Checked by Claude (72 tests, typecheck, build, driven in a browser); the student has only tried the task celebration above.
+
+- Every button squeezes slightly and ripples when pressed. Every button in the app was clicked in an automated pass: none was broken or threw an error. Send in Talk with an empty box now shakes the box instead of doing nothing.
+- Medication on time (within an hour either side) gets confetti and a rotating encouraging line. Late gets "Late still counts" with no confetti; more than an hour early shows when it's due, with Undo.
+- Bigger celebrations: every dose of the day taken, everything on today's list done, a playbook walk-through finished.
+- A "N-day streak" chip under Medication after two or more days with every dose taken.
+- Undo after removing a task or a note.
+- Setup switches: celebrations on/off, and a soft chime (off by default).
+
 ## Built, waiting for the student to try (2026-10-06)
 
 Everything below was built and checked by Claude (62 automated tests, strict typecheck, production build, and a walk through the screens in a browser). None of it has been tried by the student yet.
@@ -32,7 +45,9 @@ Everything below was built and checked by Claude (62 automated tests, strict typ
 2. Student tries the app (sample data, then their own), and we fix what they find.
 3. Give a classmate the link and collect feedback.
 4. Test the installed PWA and calendar reminders on a real phone.
-5. Later, if wanted: true push notifications while the app is closed (needs a server that schedules them), an Android app for stronger reminders, a name that fits a general audience, per-person feedback form.
+5. More features that keep people engaged. The student's partner tried the app, and the interactive, engaging part was what they noticed most, so the student wants to build more of it. One idea: celebrate calm moments too, such as finishing a Ground me exercise or making a call from Care.
+6. Maybe: make sample data easier to find after the first visit (see Problems).
+7. Later, if wanted: true push notifications while the app is closed (needs a server that schedules them), an Android app for stronger reminders, a name that fits a general audience, per-person feedback form.
 
 ## Decisions
 
@@ -47,6 +62,9 @@ Everything below was built and checked by Claude (62 automated tests, strict typ
 - **2026-10-06 — Self-hosted fonts** (Fontsource) instead of Google Fonts, so the app works offline and does not send a request to Google every time it opens.
 - **2026-10-06 — Slightly darker secondary text** (`--ink-3`) for better readability.
 - **2026-10-06 — Collaboration style: Conversational.**
+- **2026-10-13 — Celebrations are calm and warm, not big and bright.** The student chose this over full-screen confetti with sound and vibration, and over a minimal check-only version. Sudden noise or flashing can startle someone with PTSD, so the chime is off by default, confetti uses the app's soft colours, and devices set to reduce motion get only the message.
+- **2026-10-13 — "On time" means within an hour either side of the scheduled time** (the student's choice over 30 minutes or any time that day). Late doses still get a kind message, never a scolding.
+- **2026-10-13 — Streaks never shame.** The streak chip only appears at two or more days, an unfinished day doesn't reset it, and nothing ever says a streak was lost. Claude added this.
 
 ## Problems
 
@@ -55,3 +73,5 @@ Everything below was built and checked by Claude (62 automated tests, strict typ
 - **2026-10-06 — Crisis messages broke the next chat request.** After a crisis phrase, the page adds its own reply to the history, so the request to Claude ended with an assistant message and the server rejected it ("bad_request"). Found by driving the real screens. Fixed with `buildHistory` and a regression test (`src/chatHistory.test.ts`).
 - **2026-10-06 — A closing page re-saved old data.** The "save now" step on page close kept firing after the timer had already run, so it could write stale state back. Fixed by clearing the pending marker once the save runs.
 - **2026-10-06 — Service worker not verifiable here.** The built-in browser blocked registering the service worker, so offline mode and install are untested. Must be checked in a normal browser after deploying.
+- **2026-10-13 — Confetti piled up in a hidden tab.** A browser tab in the background can pause animations, so the "animation finished" event that removed the confetti never fired. Now a timer removes it after 2 seconds (the same for button ripples).
+- **2026-10-13 — Student couldn't find "Try with sample data".** It is only on the welcome screen, which appears just the first time a browser opens the app. Workaround: Setup → Load sample data. Not fixed yet (Next, item 6).

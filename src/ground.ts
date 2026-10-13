@@ -1,3 +1,4 @@
+import { celebrate } from "./celebrate.js";
 import { $, el } from "./dom.js";
 import { openCrisis, telDigits } from "./help.js";
 import { closeSheet, isSheetOpen, syncScrollLock } from "./overlay.js";
@@ -361,8 +362,11 @@ export function walkSteps(title: string, steps: string[]): void {
     const last = i >= steps.length - 1;
     const next = el("button", "btn primary", last ? "Finished" : "Done — next");
     next.onclick = () => {
-      if (last) closeGround();
-      else {
+      if (last) {
+        const from = next.getBoundingClientRect();
+        closeGround();
+        celebrate(`You got through all ${steps.length} steps.`, "big", from);
+      } else {
         i++;
         draw();
       }

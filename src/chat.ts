@@ -253,7 +253,15 @@ function noteTypingBehavior(box: HTMLTextAreaElement): void {
 async function sendChat(): Promise<void> {
   const box = $<HTMLTextAreaElement>("#chatBox");
   const text = box.value.trim().slice(0, MAX_MESSAGE_CHARS);
-  if (!text || busy) return;
+  if (busy) return;
+  if (!text) {
+    // A small shake and the cursor in the box, so the button never seems dead.
+    box.classList.remove("nudge");
+    void box.offsetWidth;
+    box.classList.add("nudge");
+    box.focus();
+    return;
+  }
 
   const scan = scanText(text);
   if (scan.strong.length) Signals.add("words", "Words in your message: things escalating", 30);
