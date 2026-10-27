@@ -20,6 +20,14 @@ export interface Task {
   day: string;
 }
 
+/** A step-by-step plan the person wrote themselves, shown in Plan like the built-in ones. */
+export interface Routine {
+  id: string;
+  title: string;
+  why: string;
+  steps: string[];
+}
+
 export interface Contact {
   name: string;
   phone: string;
@@ -83,6 +91,7 @@ export interface AppState {
   meds: Medication[];
   tasks: Task[];
   notes: string[];
+  routines: Routine[];
   contacts: Contact[];
   providers: Provider[];
   calllog: CallLogEntry[];

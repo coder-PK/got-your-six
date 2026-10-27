@@ -13,6 +13,7 @@ import { taskProgress, todaysTasks } from "./taskStatus.js";
 import { fmtTime, nowMins, toMins, todayKey } from "./time.js";
 import { toast } from "./toast.js";
 import type { Medication, Task } from "./types.js";
+import { removeWithUndo } from "./undo.js";
 
 let checkinSkipped = false;
 /** The item just checked off, so the redraw can animate its check box. */
@@ -99,23 +100,6 @@ function toggleTask(task: Task, from: DOMRect): void {
   const { done, total } = taskProgress(state.tasks, todayKey());
   if (total >= 2 && done === total) celebrate("Everything on today's list is done.", "big", from);
   else celebrate(pickMessage(MESSAGES.taskDone), "small", from);
-}
-
-/** Remove something from a list, with a few seconds to take it back. */
-function removeWithUndo<T>(list: T[], item: T, message: string): void {
-  const index = list.indexOf(item);
-  if (index < 0) return;
-  list.splice(index, 1);
-  save();
-  toast(message, {
-    action: {
-      label: "Undo",
-      run: () => {
-        list.splice(Math.min(index, list.length), 0, item);
-        save();
-      },
-    },
-  });
 }
 
 function checkButton(

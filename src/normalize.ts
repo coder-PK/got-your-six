@@ -10,6 +10,7 @@ import type {
   Medication,
   Provider,
   ProviderRole,
+  Routine,
   Settings,
   Task,
   ThemeSetting,
@@ -41,6 +42,7 @@ export function defaultState(): AppState {
     meds: [],
     tasks: [],
     notes: [],
+    routines: [],
     contacts: [],
     providers: [],
     calllog: [],
@@ -102,6 +104,19 @@ function parseTask(raw: unknown): Task | null {
     done: raw.done === true,
     day: text(raw.day, 10),
   };
+}
+
+export const MAX_ROUTINE_STEPS = 20;
+
+function parseRoutine(raw: unknown): Routine | null {
+  if (!isRecord(raw)) return null;
+  const title = text(raw.title, 80).trim();
+  const steps = list(raw.steps, MAX_ROUTINE_STEPS, (step) => {
+    const value = text(step, 200).trim();
+    return value || null;
+  });
+  if (!title || steps.length === 0) return null;
+  return { id: text(raw.id, 20) || newId(), title, why: text(raw.why, 300).trim(), steps };
 }
 
 function parseContact(raw: unknown): Contact | null {
@@ -196,6 +211,7 @@ export function normalizeState(raw: unknown): AppState {
   state.notes = list(raw.notes, 100, (n) =>
     typeof n === "string" && n.trim() ? n.slice(0, 600) : null,
   );
+  state.routines = list(raw.routines, 50, parseRoutine);
   state.contacts = list(raw.contacts, 30, parseContact);
   state.providers = list(raw.providers, 60, parseProvider);
   state.calllog = list(raw.calllog, 50, parseCall);

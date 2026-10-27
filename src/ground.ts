@@ -365,7 +365,9 @@ export function walkSteps(title: string, steps: string[]): void {
       if (last) {
         const from = next.getBoundingClientRect();
         closeGround();
-        celebrate(`You got through all ${steps.length} steps.`, "big", from);
+        const message =
+          steps.length === 1 ? "You did it." : `You got through all ${steps.length} steps.`;
+        celebrate(message, "big", from);
       } else {
         i++;
         draw();

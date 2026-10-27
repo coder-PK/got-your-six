@@ -99,49 +99,56 @@ export const PLAYBOOKS: Playbook[] = [
   },
 ];
 
+/** One expandable playbook: its steps, plus Send to today, Walk me through it and any `extraButtons`. */
+export function playbookCard(
+  playbook: Playbook,
+  extraButtons: HTMLElement[] = [],
+): HTMLDetailsElement {
+  const details = el("details", "pb");
+  const summary = el("summary");
+  const count = playbook.steps.length;
+  summary.append(
+    el("span", "t", playbook.title),
+    el("span", "c", `${count} ${count === 1 ? "step" : "steps"}`),
+  );
+  details.appendChild(summary);
+
+  const inner = el("div", "inner");
+  if (playbook.why) inner.appendChild(el("div", "why", playbook.why));
+  const list = el("ol");
+  for (const step of playbook.steps) {
+    const item = el("li");
+    item.appendChild(el("b", undefined, step));
+    list.appendChild(item);
+  }
+  inner.appendChild(list);
+
+  const row = el("div", "row");
+  const send = el("button", "btn small primary", "Send steps to today");
+  send.onclick = () => {
+    for (const step of playbook.steps) {
+      state.tasks.push({
+        id: uid(),
+        title: step,
+        note: playbook.title,
+        done: false,
+        day: todayKey(),
+      });
+    }
+    save();
+    show("today");
+    toast(`Added ${count} ${count === 1 ? "step" : "steps"} to today's list.`);
+  };
+  const walk = el("button", "btn small", "Walk me through it");
+  walk.onclick = () => walkSteps(playbook.title, playbook.steps);
+  row.append(send, walk, ...extraButtons);
+  inner.appendChild(row);
+  details.appendChild(inner);
+  return details;
+}
+
 export function renderPlaybooks(): void {
   const wrap = $("#playbooks");
   wrap.innerHTML = "";
-  for (const playbook of PLAYBOOKS) {
-    const details = el("details", "pb");
-    const summary = el("summary");
-    summary.append(
-      el("span", "t", playbook.title),
-      el("span", "c", `${playbook.steps.length} steps`),
-    );
-    details.appendChild(summary);
-
-    const inner = el("div", "inner");
-    inner.appendChild(el("div", "why", playbook.why));
-    const list = el("ol");
-    for (const step of playbook.steps) {
-      const item = el("li");
-      item.appendChild(el("b", undefined, step));
-      list.appendChild(item);
-    }
-    inner.appendChild(list);
-
-    const row = el("div", "row");
-    const send = el("button", "btn small primary", "Send steps to today");
-    send.onclick = () => {
-      for (const step of playbook.steps) {
-        state.tasks.push({
-          id: uid(),
-          title: step,
-          note: playbook.title,
-          done: false,
-          day: todayKey(),
-        });
-      }
-      save();
-      show("today");
-      toast(`Added ${playbook.steps.length} steps to today's list.`);
-    };
-    const walk = el("button", "btn small", "Walk me through it");
-    walk.onclick = () => walkSteps(playbook.title, playbook.steps);
-    row.append(send, walk);
-    inner.appendChild(row);
-    details.appendChild(inner);
-    wrap.appendChild(details);
-  }
+  for (const playbook of PLAYBOOKS) wrap.appendChild(playbookCard(playbook));
 }

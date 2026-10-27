@@ -1550,3 +1550,38 @@ summary:active,
   border-radius: 99px;
   padding: 2px 9px;
 }
+
+/* ---------- your own routines (Plan) ---------- */
+.plan-heading {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-3);
+  letter-spacing: 0.01em;
+  margin: 0 0 10px;
+}
+.routine-empty {
+  border: 1.5px dashed var(--line);
+  border-radius: 12px;
+  padding: 16px;
+}
+.routine-empty .btn {
+  margin-top: 12px;
+}
+.pb.just-made {
+  animation: row-glow 1.4s ease-out;
+}
+.step-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+}
+.step-num {
+  flex: none;
+  width: 24px;
+  text-align: right;
+  color: var(--ink-3);
+  font-weight: 600;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}

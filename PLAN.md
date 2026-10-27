@@ -13,6 +13,7 @@ Milestone: a classmate opens a link, taps "Try with sample data", and can use al
 (Nothing is marked done until the student has tried it in the running app.)
 
 - 2026-10-13 — Finishing a task celebrates: the check pops, the row glows, confetti, a short encouraging message, and a "2 of 3" count with a progress bar on Today. Student tried it with sample data.
+- 2026-10-27 — Make your own routine in Plan: name, numbered steps (Enter adds the next one), an optional "why"; then Walk me through it, Send steps to today, Edit, and Delete with Undo, like the built-in playbooks (now under "Ready-made"). Saved with everything else and in backups. Student made one and walked through it.
 
 ## Built, waiting for the student to try (2026-10-13)
 
@@ -43,7 +44,13 @@ Everything below was built and checked by Claude (62 automated tests, strict typ
 
 1. **Deploy to Vercel** so a classmate can open a link: import the GitHub repo, add `ANTHROPIC_API_KEY`, set a spend limit in the Anthropic Console (steps in README). Needs the student, since it is their accounts and key.
 2. Student tries the app (sample data, then their own), and we fix what they find.
-3. Give a classmate the link and collect feedback.
+3. Act on the rest of the 2026-10-27 classmate feedback (Shamba and Michael tried it on the student's laptop; see Decisions). Points not yet addressed:
+   - Plan felt like it "diverts to a scheduler": Send steps to today jumps straight to the Today tab.
+   - Shamba asked for a panic button. Ground me is meant to be that, but wasn't recognised as one. Shamba also wanted the colours for symptoms changed.
+   - Michael couldn't tell where the Care tab's suggestions come from.
+   - Michael wanted Talk to take actions in the app. It can already add tasks and medications, but he didn't discover that.
+   - From a simulated first-time user: what "Losing it" on the check-in scale means and what choosing 4 or 5 does; whether data is saved after closing the tab; how to edit a note.
+   - Later, share the deployed link so a classmate can try it on their own device.
 4. Test the installed PWA and calendar reminders on a real phone.
 5. More features that keep people engaged. The student's partner tried the app, and the interactive, engaging part was what they noticed most, so the student wants to build more of it. One idea: celebrate calm moments too, such as finishing a Ground me exercise or making a call from Care.
 6. Maybe: make sample data easier to find after the first visit (see Problems).
@@ -65,6 +72,7 @@ Everything below was built and checked by Claude (62 automated tests, strict typ
 - **2026-10-13 — Celebrations are calm and warm, not big and bright.** The student chose this over full-screen confetti with sound and vibration, and over a minimal check-only version. Sudden noise or flashing can startle someone with PTSD, so the chime is off by default, confetti uses the app's soft colours, and devices set to reduce motion get only the message.
 - **2026-10-13 — "On time" means within an hour either side of the scheduled time** (the student's choice over 30 minutes or any time that day). Late doses still get a kind message, never a scolding.
 - **2026-10-13 — Streaks never shame.** The streak chip only appears at two or more days, an unfinished day doesn't reset it, and nothing ever says a streak was lost. Claude added this.
+- **2026-10-27 — First change after classmate feedback: custom routines in Plan.** The student chose this. Claude suggested starting with making Plan easier to understand (its feedback was mostly about features not being recognised) and agreed that custom routines make Plan feel like the user's own. Kept to that one change; the rest of the feedback is under Next, item 3.
 
 ## Problems
 
