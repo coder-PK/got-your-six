@@ -14,6 +14,16 @@ Milestone: a classmate opens a link, taps "Try with sample data", and can use al
 
 - 2026-10-13 — Finishing a task celebrates: the check pops, the row glows, confetti, a short encouraging message, and a "2 of 3" count with a progress bar on Today. Student tried it with sample data.
 - 2026-10-27 — Make your own routine in Plan: name, numbered steps (Enter adds the next one), an optional "why"; then Walk me through it, Send steps to today, Edit, and Delete with Undo, like the built-in playbooks (now under "Ready-made"). Saved with everything else and in backups. Student made one and walked through it.
+- 2026-11-05 — Dark mode button in the header on every screen (moon or sun icon; the word shows on wider screens). Dark mode already existed but was buried in Setup. The choice is remembered. Student asked for it after light mode hurt their eyes at night, and used it.
+- 2026-11-12 — Practice call screen: on a computer, the big Call button on Care's call screen opens "Practice call: Calling …" with the number, extension and a timer, then End call leads to "How did it go?". On phones the button still dials for real. Student tried it and liked the after-call notes.
+- 2026-11-19 — Care team contact check: names must be letters (plus spaces, periods, apostrophes, hyphens, &, commas and brackets), phone numbers must look real, extensions numbers only; wrong boxes turn red with a message and nothing is saved. Student tried it.
+- 2026-11-27 — Phone numbers US-only (10 digits, or 11 starting with 1). On a computer, the Call button beside each contact opens the practice call, and the 911 button opens a "Call 911 now" screen saying the computer can't call and to use any phone, with a link to 988 (never a pretend call; phones still dial). Student checked both.
+
+## Built, waiting for the student to try (2026-10-30 to 2026-11-10)
+
+- Talk on claude.ai: Got Your Six published as a claude.ai artifact (https://claude.ai/artifact/JBVgUhkHV7tomtb8SnwhXR, private until shared) where Talk uses each visitor's own Claude account. `npm run build:artifact` rebuilds it. That copy is behind the app on localhost (no Problems log, dark mode button, practice call or contact check yet) until it is republished.
+- Problems log: crashes and Talk failures show a red message and are recorded in Setup → Problems log with a repeat count, never with what anyone typed. The student looked and saw it doesn't catch bad data (it only sees crashes); the red message itself hasn't been seen by the student yet.
+- Simulated-user run (Claude playing four personas): report in `checks/walkthrough-2026-11-10.md`.
 
 ## Built, waiting for the student to try (2026-10-13)
 
@@ -42,24 +52,69 @@ Everything below was built and checked by Claude (62 automated tests, strict typ
 
 ## Next
 
-1. **Deploy to Vercel** so a classmate can open a link: import the GitHub repo, add `ANTHROPIC_API_KEY`, set a spend limit in the Anthropic Console (steps in README). Needs the student, since it is their accounts and key.
-2. Student tries the app (sample data, then their own), and we fix what they find.
-3. Act on the rest of the 2026-10-27 classmate feedback (Shamba and Michael tried it on the student's laptop; see Decisions). Points not yet addressed:
+1. **Other call links on a computer** still do nothing there: the crisis sheet's 988, text and 911 buttons, the nurse-line and VA rows, and the lock screen's 988 link. They need the same honest "use a phone" treatment as 911 (never pretend calls for crisis lines).
+2. **Fixes from the simulated-user report** (`checks/walkthrough-2026-11-10.md`), for the student to choose: Ground me reachable from forms and the call screen; show that Plan's playbooks open; explain or drop Care's "Best fit"; mention Talk in the sample-data banner; a sample dose near the current time; mark practice calls in "Recent calls".
+3. **A public link for other devices.** The student's group suggested Lumen (2026-11-03). Waiting on the student: what Lumen is, who pays for it, and whether others may use their access. The student declined an Anthropic API key on their own account (see Decisions).
+4. **The claude.ai version:** buttons that ask "Are you sure?" do nothing there (Remove medication, Remove clinician, Clear sample data, Restore backup, Erase everything), because claude.ai blocks those dialogs. Republish it once the above is done.
+5. Act on the rest of the 2026-10-27 classmate feedback (Shamba and Michael tried it on the student's laptop; see Decisions). Points not yet addressed:
    - Plan felt like it "diverts to a scheduler": Send steps to today jumps straight to the Today tab.
    - Shamba asked for a panic button. Ground me is meant to be that, but wasn't recognised as one. Shamba also wanted the colours for symptoms changed.
    - Michael couldn't tell where the Care tab's suggestions come from.
    - Michael wanted Talk to take actions in the app. It can already add tasks and medications, but he didn't discover that.
    - From a simulated first-time user: what "Losing it" on the check-in scale means and what choosing 4 or 5 does; whether data is saved after closing the tab; how to edit a note.
    - Later, share the deployed link so a classmate can try it on their own device.
-4. Test the installed PWA and calendar reminders on a real phone.
-5. More features that keep people engaged. The student's partner tried the app, and the interactive, engaging part was what they noticed most, so the student wants to build more of it. One idea: celebrate calm moments too, such as finishing a Ground me exercise or making a call from Care.
-6. Maybe: make sample data easier to find after the first visit (see Problems).
-7. Later, if wanted: true push notifications while the app is closed (needs a server that schedules them), an Android app for stronger reminders, a name that fits a general audience, per-person feedback form.
+6. Test the installed PWA and calendar reminders on a real phone (see Validation plan, items 5 and 12).
+7. More features that keep people engaged. The student's partner tried the app, and the interactive, engaging part was what they noticed most, so the student wants to build more of it. One idea: celebrate calm moments too, such as finishing a Ground me exercise or making a call from Care.
+8. Maybe: make sample data easier to find after the first visit (see Problems).
+9. Later, if wanted: true push notifications while the app is closed (needs a server that schedules them), an Android app for stronger reminders, a name that fits a general audience, per-person feedback form.
+
+## Validation plan
+
+How agents and people check that the app actually works, from single features up to someone using the shared link. The student put this together on 2026-11-10 from a brainstorm with Claude and ideas traded with classmates. Each entry says what it catches and what it misses.
+
+**Running first (week of 2026-11-10): agent personas (simulated users).** The student chose these because they fit the app best: it is for people who may be overwhelmed, tired or in a hurry.
+
+### Agent-written tests
+
+1. **Automated behavior tests** (`npm test`). Checks for behaviors such as late-dose handling and backup recovery, run after every change to catch logic regressions. They miss behaviors nobody specified, and wrong assumptions the tests share with the code.
+   - _Time and dose calculations to add next:_ doses around midnight (suspected bug: a dose for 11:30 PM ticked at 12:10 AM counts on the new day and is called early), daylight-saving days, when a dose shows as due and notifications don't repeat, and the number Call dials with an extension.
+2. **Typecheck, build and formatter.** Catch missing pieces, syntax errors and code that can't run. They don't show the app behaves correctly.
+3. **Click-every-button checks** (to build). Load the app with sample data, press every button on every tab, and fail when an interaction throws an error. Add checks for known bugs: a numeric contact name is rejected, and Call opens the call screen.
+4. **Real-browser flow tests with screenshots** (to build, with Playwright). Set paths such as first visit, sample data, ticking a dose and making a routine, at phone and desktop sizes in light and dark mode; review the screenshots for layout, colour and flow failures.
+5. **Cross-browser and device checks** (a classmate's idea). Different browsers, phone and desktop sizes, and device conditions, to catch layout, compatibility and interaction failures one browser or screen can hide. This app needs it because `tel:` call links do nothing on a Windows laptop, the medication time picker differs by phone, iPhone notifications and installing only work from Safari's Share menu, the calendar file opens differently per phone, and the phone's home bar can cover the tab bar. Claude can check sizes, themes and enlarged text in the built-in browser, and Firefox's and Safari's engines with Playwright, but not a real phone.
+6. **Unit tests for money calculations** (a classmate's idea). Only if the project does money calculations. This app doesn't, so they don't apply; the same idea is used for time and dose calculations in 1.
+
+### Agent-built instrumentation
+
+7. **Problems log and error analytics.** Built: crashes and Talk failures are recorded in Setup with how often they repeat. To add: the recent actions before each problem (such as opening Care and pressing Call), never anything typed, so repeats and their steps can be studied later. It misses bad data and buttons that silently do nothing, and it stays on each device.
+
+### Agent as a user
+
+8. **Agent drives the running app.** Complete flows in a real browser at phone and desktop widths, light and dark mode, with screenshots and error monitoring. Catches broken screens and interactions, but only covers what it tries.
+
+### Agent personas
+
+9. **Simulated users with different user types** (a classmate's idea). An agent acts as one type of user per run, starting from a fresh first visit (data cleared) at phone width, to find confusing wording, crowded screens and hidden features. It estimates usability problems; it doesn't prove real users will struggle, and it can't feel what it's like with PTSD.
+   - _First-time visitor, no instructions:_ uses all four tabs and Ground me without being told how (the milestone).
+   - _Distressed, late at night:_ reads only headings, never opens Setup; reaches Ground me in one tap from any screen, can turn on dark mode, sees nothing alarming.
+   - _Medication-focused:_ adds a medication, ticks a dose, finds how to get phone reminders.
+   - _Skimming classmate:_ gives up after three taps without finding something; checks Plan, Care and Talk make sense at first look (the 2026-10-27 confusion).
+   - _Output:_ a report per run in `checks/`, each finish line marked pass or fail, with what the persona saw and where it stalled.
+   - _Limit:_ when Claude plays the personas it already knows the app. A fresh agent given only the address and the persona would be closer to a newcomer (10).
+
+### Cross-agent review
+
+10. **Fresh-session review by another agent.** A different model, agent or fresh session inspects the app without the builder's context and reports what the builder may overlook. Its independence can expose wrong assumptions and confusing behavior.
+
+### Other
+
+11. **The student uses the finished app.** Whether it does what was meant and feels right, including contacts and calling. It can miss confusion, because the student already knows how the app works.
+12. **Friends run a real-device checklist.** On an iPhone, an Android phone and a laptop, using the shared link: sample data, doses, reminders, Ground me, dark mode, Plan, Call, reload, installing, and Talk. Each device's results are recorded in `checks/`. (localhost only opens on the laptop, so this needs the claude.ai link or the public link.)
 
 ## Decisions
 
 - **2026-10-06 — Web app first (PWA).** A link is the easiest way for a classmate to try it, it runs on the student's Windows laptop, and it keeps the existing code. Alternative considered: Android, which gives stronger reminders but needs an emulator or phone and no link to share. Revisit if reminders prove too weak.
-- **2026-10-06 — Audience is people with PTSD in general, not only veterans.** The student chose this. Wording that assumed a veteran (VA appointment, "the truck", Veterans Crisis Line first) was generalized. VA numbers stay as optional extras, and 988 comes first for everyone (veterans press 1). The name "Got Your Six" is a military phrase and was kept for now; it may not fit a general audience (Next, item 5).
+- **2026-10-06 — Audience is people with PTSD in general, not only veterans.** The student chose this. Wording that assumed a veteran (VA appointment, "the truck", Veterans Crisis Line first) was generalized. VA numbers stay as optional extras, and 988 comes first for everyone (veterans press 1). The name "Got Your Six" is a military phrase and was kept for now; it may not fit a general audience (Next, item 9).
 - **2026-10-06 — Chat goes through a serverless function.** The prototype's chat only worked inside claude.ai. A standalone app needs an API key, which must never be in browser code (CLAUDE.md, Security Basics), so a small server function holds it. It validates every request, caps sizes, and limits each visitor to 60 requests per 10 minutes (best effort, since each server instance keeps its own memory).
 - **2026-10-06 — Chat model: Claude Opus 5.5 at low effort (the default for the Claude API tooling), overridable with `CHAT_MODEL`.** Opus is the most capable and the costliest; `claude-sonnet-5-5` is cheaper if the student wants. Claude's optional "server-side fallback on safety refusals" was not enabled because it could not be tested without a key; refusals instead show a short message pointing at Ground me.
 - **2026-10-06 — Crisis phrases are handled by the page, not the model.** Kept from the prototype: if a message contains crisis language, the app shows the crisis lines itself, so it never depends on the model behaving correctly. The detector deliberately over-warns (even "I'm not suicidal" shows the lines).
@@ -72,7 +127,13 @@ Everything below was built and checked by Claude (62 automated tests, strict typ
 - **2026-10-13 — Celebrations are calm and warm, not big and bright.** The student chose this over full-screen confetti with sound and vibration, and over a minimal check-only version. Sudden noise or flashing can startle someone with PTSD, so the chime is off by default, confetti uses the app's soft colours, and devices set to reduce motion get only the message.
 - **2026-10-13 — "On time" means within an hour either side of the scheduled time** (the student's choice over 30 minutes or any time that day). Late doses still get a kind message, never a scolding.
 - **2026-10-13 — Streaks never shame.** The streak chip only appears at two or more days, an unfinished day doesn't reset it, and nothing ever says a streak was lost. Claude added this.
-- **2026-10-27 — First change after classmate feedback: custom routines in Plan.** The student chose this. Claude suggested starting with making Plan easier to understand (its feedback was mostly about features not being recognised) and agreed that custom routines make Plan feel like the user's own. Kept to that one change; the rest of the feedback is under Next, item 3.
+- **2026-10-30 — Talk uses each visitor's own Claude account, not an API key on the student's account.** The student didn't want their own credits spent on other people's messages. Alternatives considered: an Anthropic API key on Vercel with a spend limit (the student pays), or each visitor pasting their own key (almost nobody has one). Chosen: publish the app as a claude.ai artifact, where Talk runs on the visitor's account; visitors need a Claude account, and the standalone app's Talk stays off without a key.
+- **2026-11-04 — The Problems log stays on the device and holds no typed text.** Sending visitors' logs to one place would need a server and would break the privacy promise without their consent. The app can't fix errors itself; the red message goes away on the next launch and the record stays.
+- **2026-11-05 — A dark mode button in the header,** instead of only the setting in Setup, because the student couldn't find dark mode at night. Icon only on narrow screens so the title stays on one line.
+- **2026-11-10 — Validation plan, with simulated users first.** The student built it from a brainstorm and classmates' ideas; personas fit an app for people who may be overwhelmed or tired. Money-calculation tests don't apply (no money in the app); time and dose tests stand in for them.
+- **2026-11-12 — Practice calls only on computers; crisis numbers always real links.** A computer can't dial, so the big Call button there opens a practice screen; phones keep dialing for real so nothing that works breaks. 988 and 911 must never become pretend. Phone vs computer is decided by whether the main input is a finger, since touchscreen laptops also report touch.
+- **2026-11-19 — Contact names letters only; phone numbers US-only.** The student chose letters only (no store numbers in names) and, after seeing the 7–15 digit rule, US numbers only for now.
+- **2026-10-27 — First change after classmate feedback: custom routines in Plan.** The student chose this. Claude suggested starting with making Plan easier to understand (its feedback was mostly about features not being recognised) and agreed that custom routines make Plan feel like the user's own. Kept to that one change; the rest of the feedback is under Next, item 5.
 
 ## Problems
 
@@ -82,4 +143,6 @@ Everything below was built and checked by Claude (62 automated tests, strict typ
 - **2026-10-06 — A closing page re-saved old data.** The "save now" step on page close kept firing after the timer had already run, so it could write stale state back. Fixed by clearing the pending marker once the save runs.
 - **2026-10-06 — Service worker not verifiable here.** The built-in browser blocked registering the service worker, so offline mode and install are untested. Must be checked in a normal browser after deploying.
 - **2026-10-13 — Confetti piled up in a hidden tab.** A browser tab in the background can pause animations, so the "animation finished" event that removed the confetti never fired. Now a timer removes it after 2 seconds (the same for button ripples).
-- **2026-10-13 — Student couldn't find "Try with sample data".** It is only on the welcome screen, which appears just the first time a browser opens the app. Workaround: Setup → Load sample data. Not fixed yet (Next, item 6).
+- **2026-10-13 — Student couldn't find "Try with sample data".** It is only on the welcome screen, which appears just the first time a browser opens the app. Workaround: Setup → Load sample data. Not fixed yet (Next, item 8).
+- **2026-11-12 — The typecheck program vanished.** `tsc.exe` disappeared from `node_modules` partway through a session (cause unknown; possibly antivirus). A plain `npm install` said "up to date"; deleting `node_modules/@typescript/typescript-win32-x64` and installing again restored it (2026-11-19).
+- **2026-11-12 — "Is this a phone?" was wrong on touchscreens.** The app treated any touch-capable screen as a phone, so on a touchscreen laptop (and in the test environment) Call still did nothing. Fixed by checking whether the main input is a finger (`pointer: coarse`); `src/care.test.ts` covers it.

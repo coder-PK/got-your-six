@@ -1,4 +1,5 @@
 import { PROVIDER_ROLES } from "../shared/protocol.js";
+import { checkContact, type ContactInput } from "./contactCheck.js";
 import { $, el, esc } from "./dom.js";
 import { openCrisis, telDigits } from "./help.js";
 import { closeSheet, openSheet, syncScrollLock } from "./overlay.js";
@@ -153,6 +154,41 @@ const MYVA411: Provider = {
   note: "National VA line",
 };
 
+/** Phones and tablets are driven by a finger; laptops (touchscreen or not) by a mouse or trackpad. */
+function canDial(): boolean {
+  return window.matchMedia?.("(pointer: coarse)").matches ?? false;
+}
+
+/** On a computer, 911 can't be dialed: say so plainly and point to a phone. Never a pretend call. */
+function openCall911Help(): void {
+  openSheet((sheet) => {
+    sheet.appendChild(el("h2", "", "Call 911 now"));
+    const number = el("div", "big-911", "911");
+    sheet.appendChild(number);
+    sheet.appendChild(
+      el(
+        "p",
+        "sub",
+        "This computer can't make phone calls. Use any phone: a mobile phone can call 911 even without a phone plan.",
+      ),
+    );
+    sheet.appendChild(
+      el(
+        "p",
+        "sub",
+        "If someone could die, call first and stay on the line. Some areas also accept texts to 911, but calling is best.",
+      ),
+    );
+    const crisis = el("button", "btn wide", "Mental health crisis? 988 instead");
+    crisis.style.marginTop = "16px";
+    crisis.onclick = () => {
+      closeSheet();
+      openCrisis();
+    };
+    sheet.appendChild(crisis);
+  });
+}
+
 function telHref(provider: Pick<Provider, "phone" | "ext">): string {
   let number = telDigits(provider.phone);
   if (provider.ext) number += ",," + provider.ext.replace(/[^0-9]/g, ""); // pause, pause, extension
@@ -203,6 +239,12 @@ function renderProviders(): void {
     const call = el("a", "callnow", "Call");
     call.href = telHref(provider);
     call.setAttribute("aria-label", `Call ${provider.name}`);
+    call.onclick = (event) => {
+      if (canDial()) return;
+      // A computer can't dial, so open the same practice call as the call screen's big button.
+      event.preventDefault();
+      startPracticeCall(provider);
+    };
     const remove = el("button", "xbtn", "×");
     remove.setAttribute("aria-label", `Remove ${provider.name}`);
     remove.onclick = () => {
@@ -233,6 +275,11 @@ function renderLadder(): void {
   ) as HTMLAnchorElement;
   emergency.href = "tel:911";
   emergency.className = "urgent";
+  emergency.onclick = (event) => {
+    if (canDial()) return;
+    event.preventDefault();
+    openCall911Help();
+  };
   wrap.appendChild(emergency);
 
   const crisis = ladderRow(
@@ -343,7 +390,8 @@ export function openAddProvider(): void {
     phone.style.marginTop = "8px";
     phone.setAttribute("aria-label", "Phone");
     const ext = el("input", "field");
-    ext.placeholder = "Extension or menu option — optional (e.g. 1 for pharmacy)";
+    ext.placeholder = "Extension — optional, numbers only (e.g. 2)";
+    ext.inputMode = "numeric";
     ext.style.marginTop = "8px";
     ext.setAttribute("aria-label", "Extension");
     const note = el("input", "field");
@@ -357,13 +405,23 @@ export function openAddProvider(): void {
     sheet.appendChild(error);
     const saveButton = el("button", "btn primary wide", "Save");
     saveButton.style.marginTop = "18px";
+    const checked: Array<[keyof ContactInput, HTMLInputElement]> = [
+      ["name", name],
+      ["phone", phone],
+      ["ext", ext],
+    ];
+    // Once a box is fixed, it stops being red.
+    for (const [, input] of checked) {
+      input.addEventListener("input", () => input.classList.remove("invalid"));
+    }
     saveButton.onclick = () => {
-      const missing = !name.value.trim() ? name : !phone.value.trim() ? phone : null;
-      if (missing) {
-        missing.classList.add("invalid");
-        error.textContent = "A name and a phone number are needed.";
+      const problems = checkContact({ name: name.value, phone: phone.value, ext: ext.value });
+      const wrong = checked.filter(([key]) => problems[key]);
+      for (const [key, input] of checked) input.classList.toggle("invalid", Boolean(problems[key]));
+      if (wrong.length) {
+        error.textContent = wrong.map(([key]) => problems[key]).join(" ");
         error.classList.remove("hide");
-        missing.focus();
+        wrong[0]?.[1].focus();
         return;
       }
       state.providers.push({
@@ -418,6 +476,18 @@ export function openCall(reasonId: string, options: { med?: Medication } = {}): 
   $("#call").classList.add("open");
   syncScrollLock();
   drawWho();
+}
+
+/** Straight to a practice call with one contact, from the Call button beside them. */
+function startPracticeCall(provider: Provider): void {
+  const reason =
+    CALL_REASONS.find((r) => r.id === "other") ?? CALL_REASONS[CALL_REASONS.length - 1];
+  if (!reason) return;
+  callState = { reason, provider, med: null, ask: reason.ask, started: 0 };
+  $("#call").classList.add("open");
+  syncScrollLock();
+  $("#cBack").classList.remove("hide");
+  drawPracticeCall();
 }
 
 function closeCall(): void {
@@ -671,8 +741,15 @@ function drawCall(): void {
   const dial = el("a", "big-call");
   dial.href = telHref(provider);
   dial.innerHTML = `<span>Call ${esc(provider.phone)}${provider.ext ? `<small>then ${esc(provider.ext)}</small>` : ""}</span>`;
-  const isTouch = "ontouchstart" in window;
+  const isTouch = canDial();
   if (isTouch) dial.onclick = () => setTimeout(drawAfter, 1200);
+  else {
+    // A computer can't dial, so the button opens a practice call instead of doing nothing.
+    dial.onclick = (event) => {
+      event.preventDefault();
+      drawPracticeCall();
+    };
+  }
   bar.appendChild(dial);
   const logIt = el("button", "btn", "Log it");
   logIt.onclick = drawAfter;
@@ -684,10 +761,45 @@ function drawCall(): void {
       el(
         "p",
         "foot",
-        `On a computer that button may not dial. The number is ${provider.phone}${provider.ext ? `, extension ${provider.ext}` : ""}.`,
+        `On a computer that button opens a practice call; on a phone it dials. The number is ${provider.phone}${provider.ext ? `, extension ${provider.ext}` : ""}.`,
       ),
     );
   }
+}
+
+/** A stand-in for dialing on a computer: who is being called, a running timer, and End call. */
+function drawPracticeCall(): void {
+  if (!callState?.provider) return;
+  stopHoldTimer();
+  const { provider } = callState;
+  const b = callBody();
+  b.innerHTML = "";
+  b.appendChild(el("div", "cycles", "Practice call"));
+  b.appendChild(el("div", "gtitle", `Calling ${provider.name}`));
+  const number = el(
+    "div",
+    "practice-number",
+    provider.phone + (provider.ext ? `, then extension ${provider.ext}` : ""),
+  );
+  b.appendChild(number);
+  const clock = el("div", "practice-clock", "0:00");
+  clock.setAttribute("aria-live", "off");
+  b.appendChild(clock);
+  const started = Date.now();
+  holdTimer = setInterval(() => {
+    const seconds = Math.floor((Date.now() - started) / 1000);
+    clock.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  }, 1000);
+  b.appendChild(
+    el(
+      "p",
+      "sub",
+      "No call is being made. This shows what happens when you press Call; on a phone, the same button dials the number for real.",
+    ),
+  );
+  const end = el("button", "btn end-call", "End call");
+  end.onclick = drawAfter;
+  b.appendChild(end);
 }
 
 function drawAfter(): void {

@@ -3,6 +3,7 @@ import type { AppState } from "./types.js";
 
 export const STORAGE_KEY = "gotyoursix.v1";
 export const LOCK_KEY = "gotyoursix.lock";
+export const PROBLEM_LOG_KEY = "gotyoursix.problems";
 
 /** The one live copy of everything the app knows. Change it, then call save(). */
 export const state: AppState = defaultState();
@@ -77,6 +78,7 @@ export function eraseAll(): void {
   try {
     localStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem(LOCK_KEY);
+    localStorage.removeItem(PROBLEM_LOG_KEY);
   } catch {
     // nothing stored, or storage is blocked: either way there is nothing to erase
   }

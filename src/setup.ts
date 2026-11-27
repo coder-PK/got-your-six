@@ -5,6 +5,7 @@ import { isValidPin, hasPin, removePin, setPin } from "./lock.js";
 import { lockNow } from "./lockScreen.js";
 import { loadSampleData, openWelcome } from "./onboarding.js";
 import { closeSheet, openSheet } from "./overlay.js";
+import { problemLogSection } from "./problemLog.js";
 import { downloadMedicationCalendar, enableNotifications } from "./reminders.js";
 import { Signals } from "./signals.js";
 import { refreshSignalsUi } from "./signalsUi.js";
@@ -441,6 +442,7 @@ export function openSetup(): void {
     sheet.appendChild(look);
 
     sheet.appendChild(dataSection());
+    sheet.appendChild(problemLogSection());
 
     const help = section("Help");
     const row = el("div", "row");

@@ -1585,3 +1585,101 @@ summary:active,
   font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
+
+/* ---------- when something goes wrong ---------- */
+.problem-banner {
+  position: fixed;
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 400;
+  width: min(92vw, 560px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  background: var(--alarm-soft);
+  color: var(--alarm);
+  border: 1.5px solid var(--alarm);
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  box-shadow: var(--shadow);
+}
+.problem-banner span {
+  flex: 1;
+  min-width: 0;
+}
+.problem-close {
+  flex: none;
+  background: transparent;
+  color: inherit;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  padding: 5px 11px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.msg.failed {
+  background: var(--alarm-soft);
+  color: var(--alarm);
+  border-color: var(--alarm);
+}
+.problem-row {
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.problem-row .t {
+  font-weight: 500;
+  font-size: 14.5px;
+}
+.problem-row .m {
+  color: var(--ink-3);
+  font-size: 12.5px;
+}
+
+/* ---------- dark mode button: the icon shows what pressing it will switch to ---------- */
+#themeBtn[data-offer="dark"] .theme-sun,
+#themeBtn[data-offer="light"] .theme-moon {
+  display: none;
+}
+.mark {
+  white-space: nowrap;
+}
+@media (max-width: 430px) {
+  #themeWord {
+    display: none;
+  }
+}
+
+/* ---------- practice call (the big Call button on a computer) ---------- */
+.practice-number {
+  font-size: 17px;
+  font-weight: 600;
+  margin-top: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.practice-clock {
+  font-size: 40px;
+  font-weight: 300;
+  margin: 22px 0 10px;
+  font-variant-numeric: tabular-nums;
+}
+.btn.end-call {
+  margin-top: 18px;
+  min-width: 160px;
+  background: var(--alarm);
+  border-color: var(--alarm);
+  color: #fff;
+  font-weight: 600;
+}
+.big-911 {
+  font-size: 56px;
+  font-weight: 700;
+  color: var(--alarm);
+  letter-spacing: 0.04em;
+  margin: 10px 0 6px;
+  user-select: all;
+}

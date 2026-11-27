@@ -6,22 +6,31 @@ import type {
   ChatResponseBody,
   ChatTurn,
 } from "../shared/protocol.js";
+import { CRISIS_NOTE, RULES, TOOLS } from "../server/prompt.js";
 import { buildHistory } from "./chatHistory.js";
 import { runTool } from "./chatTools.js";
 import { scanText } from "./crisis.js";
 import { $, el } from "./dom.js";
 import { openCrisis } from "./help.js";
 import { currentView, onViewShown } from "./nav.js";
+import { logProblem } from "./problemLog.js";
 import { Signals } from "./signals.js";
 import { fmtTime } from "./time.js";
 import { medTakenToday } from "./medStatus.js";
 import { save, state } from "./store.js";
+import {
+  viewerSample,
+  type ViewerSample,
+  type ViewerSampleError,
+  type ViewerTool,
+  type ViewerTurn,
+} from "./viewerClaude.js";
 
 const MAX_TOOL_ROUNDS = 4;
 const MAX_MESSAGE_CHARS = 3500;
 const MAX_CONTEXT_CHARS = 3800;
 
-type FailureCode = ChatErrorCode | "offline";
+type FailureCode = ChatErrorCode | "offline" | "not_granted" | "refused";
 
 class ChatFailure extends Error {
   constructor(readonly code: FailureCode) {
@@ -30,6 +39,8 @@ class ChatFailure extends Error {
 }
 
 let busy = false;
+/** The visitor's own Claude when the app runs on claude.ai; null means Talk uses the app's server. */
+let viewerClaude: ViewerSample | null = null;
 
 /* ---------- what the chat is told about the app (only if the person allows it) ---------- */
 
@@ -153,6 +164,74 @@ async function converse(history: ChatTurn[], crisis: boolean): Promise<Reply> {
   return { text: texts.join("\n\n"), actions };
 }
 
+/* ---------- talking to Claude on the visitor's own account (claude.ai) ---------- */
+
+const VIEWER_FAILURES: Record<string, FailureCode> = {
+  not_granted: "not_granted",
+  sampling_disabled: "not_granted",
+  not_declared: "not_granted",
+  capability_disabled: "not_granted",
+  session_expired: "not_granted",
+  rate_limited: "rate_limited",
+  refused: "refused",
+};
+
+/**
+ * The same conversation as converse(), sent through claude.ai so the visitor's own
+ * account pays. There is no system prompt there, so the app's rules and context go
+ * in a first turn, and Claude's app actions run as page tools.
+ */
+async function converseWithViewer(
+  sample: ViewerSample,
+  history: ChatTurn[],
+  crisis: boolean,
+  onText: (text: string) => void,
+): Promise<Reply> {
+  const actions: string[] = [];
+  const instructions = [
+    RULES,
+    "",
+    "What the app knows right now:",
+    buildContext(),
+    ...(crisis ? ["", CRISIS_NOTE] : []),
+  ].join("\n");
+  const turns: ViewerTurn[] = [
+    { role: "user", content: instructions },
+    ...history.map((turn) => ({
+      role: turn.role,
+      content: typeof turn.content === "string" ? turn.content : "",
+    })),
+  ];
+
+  const limits = await sample.limits().catch(() => null);
+  const tools: ViewerTool[] | undefined = limits?.tools
+    ? TOOLS.map((tool) => ({
+        name: tool.name,
+        description: tool.description ?? "",
+        inputSchema: tool.input_schema,
+        execute: (input) => {
+          const outcome = runTool(tool.name, input);
+          if (outcome.summary) actions.push(outcome.summary);
+          if (outcome.isError) throw new Error(outcome.result);
+          return outcome.result;
+        },
+      }))
+    : undefined;
+
+  try {
+    // Every chat turn must get a fresh answer, so nothing is replayed from cache.
+    const { text } = await sample(turns, {
+      cache: false,
+      onText: ({ text: soFar }) => onText(soFar),
+      ...(tools ? { tools } : {}),
+    });
+    return { text: text.trim(), actions };
+  } catch (error) {
+    const code = (error as Partial<ViewerSampleError>).code ?? "";
+    throw new ChatFailure(VIEWER_FAILURES[code] ?? "upstream");
+  }
+}
+
 /* ---------- replies when the server can't be reached ---------- */
 
 /** A canned pointer to the right tab when the chat service is unavailable, or null if nothing fits. */
@@ -186,6 +265,10 @@ const FAILURE_NOTES: Record<FailureCode, string> = {
     "The conversation service had a problem. Try again in a moment. Everything else in the app still works.",
   offline:
     "You seem to be offline, so I can't answer. Ground me, Plan and your medications all work without a connection.",
+  not_granted:
+    "Talk uses your own Claude account here, and it hasn't been allowed. If you want Talk, allow it when claude.ai asks (or in this page's Permissions menu). Everything else in the app works without it.",
+  refused:
+    "I can't answer that one. If things are hard right now, the Ground me button is at the bottom.",
 };
 
 /* ---------- the Talk tab ---------- */
@@ -218,8 +301,11 @@ function renderChatHistory(): void {
 }
 
 function setChatFoot(): void {
+  const route = viewerClaude
+    ? "What you type here is sent to Claude, an AI made by Anthropic, using your own Claude account, to write a reply. It isn't sent to whoever made this app. "
+    : "What you type here is sent to Claude, an AI made by Anthropic, through this app's server to write a reply. This app's server doesn't store it. ";
   $("#chatFoot").textContent =
-    "What you type here is sent to Claude, an AI made by Anthropic, through this app's server to write a reply. This app's server doesn't store it. " +
+    route +
     (state.settings.shareWithChat
       ? "A short summary of your medications, tasks and care team goes along so replies can be specific; you can turn that off in Setup. "
       : "Your medications and tasks are not shared (Setup). ") +
@@ -292,7 +378,14 @@ async function sendChat(): Promise<void> {
   bubble.classList.add("typing");
 
   try {
-    const reply = await converse(buildHistory(state.chat), scan.crisis);
+    const history = buildHistory(state.chat);
+    const reply = viewerClaude
+      ? await converseWithViewer(viewerClaude, history, scan.crisis, (soFar) => {
+          bubble.classList.remove("typing");
+          bubble.textContent = soFar;
+          scrollThread();
+        })
+      : await converse(history, scan.crisis);
     const finalText = reply.text || "—";
     bubble.classList.remove("typing");
     bubble.textContent = finalText;
@@ -303,8 +396,11 @@ async function sendChat(): Promise<void> {
     const pointer = code === "not_configured" || code === "offline" ? fallbackReply(text) : null;
     const fallback = pointer ? `${pointer}\n\n` : "";
     bubble.classList.remove("typing");
+    bubble.classList.add("failed");
     bubble.textContent = fallback + FAILURE_NOTES[code];
-    state.chat.push({ role: "assistant", content: bubble.textContent });
+    // The note is for right now, so it isn't saved to the chat and is gone on the next launch.
+    // The log gets only the failure code, never what the person wrote.
+    logProblem("Talk", `Talk couldn't reply: ${code}`);
   } finally {
     busy = false;
     $<HTMLButtonElement>("#sendBtn").disabled = false;
@@ -330,6 +426,10 @@ export function initChat(): void {
   noteTypingBehavior(box);
   renderChatHistory();
   setChatFoot();
+  void viewerSample().then((sample) => {
+    viewerClaude = sample;
+    setChatFoot();
+  });
   onViewShown("talk", () => {
     setChatFoot();
     setTimeout(scrollThread, 30);

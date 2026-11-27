@@ -16,6 +16,7 @@ import { openWelcome } from "./onboarding.js";
 import { initSheets } from "./overlay.js";
 import { renderPlaybooks } from "./playbooks.js";
 import { initPressFeedback } from "./pressFeedback.js";
+import { initProblemLog } from "./problemLog.js";
 import { registerServiceWorker } from "./pwa.js";
 import { startReminders } from "./reminders.js";
 import { initRoutines } from "./routines.js";
@@ -23,8 +24,11 @@ import { initSetup } from "./setup.js";
 import { Signals } from "./signals.js";
 import { initSignalsUi, refreshSignalsUi } from "./signalsUi.js";
 import { flushSave, load, state, subscribe } from "./store.js";
-import { applyTheme } from "./theme.js";
+import { applyTheme, initThemeButton } from "./theme.js";
 import { initToday, renderToday } from "./today.js";
+
+// First, so a problem during startup gets recorded too.
+initProblemLog();
 
 load();
 applyTheme();
@@ -35,6 +39,7 @@ initLock();
 
 initSheets();
 initPressFeedback();
+initThemeButton();
 initNav();
 initGround();
 initToday();
