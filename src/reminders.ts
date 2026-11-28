@@ -1,5 +1,5 @@
 import { buildMedicationCalendar, countReminders } from "./ics.js";
-import { medTakenToday } from "./medStatus.js";
+import { isDoseTaken } from "./medStatus.js";
 import { state } from "./store.js";
 import { fmtTime, nowMins, todayKey, toMins } from "./time.js";
 import { toast } from "./toast.js";
@@ -58,7 +58,7 @@ export function startReminders(onTick: () => void): void {
       for (const time of med.times) {
         const id = `${today}|${med.id}|${time}`;
         const overdueBy = minutes - toMins(time);
-        if (alreadyNotified.has(id) || overdueBy < 0 || overdueBy >= 60 || medTakenToday(med, time))
+        if (alreadyNotified.has(id) || overdueBy < 0 || overdueBy >= 60 || isDoseTaken(med, time))
           continue;
         alreadyNotified.add(id);
         if (

@@ -3,7 +3,7 @@ import { celebrate, MESSAGES, pickMessage } from "./celebrate.js";
 import { $, $$, CHECK_ICON, el } from "./dom.js";
 import { openAddMed, openAddNote, openAddTask } from "./forms.js";
 import { openGround, walkSteps } from "./ground.js";
-import { allDosesTaken, doseTiming, medStreak, medTakenToday } from "./medStatus.js";
+import { allDosesTaken, doseOccurrence, doseTiming, isDoseTaken, medStreak } from "./medStatus.js";
 import { show } from "./nav.js";
 import { leaveSampleData } from "./onboarding.js";
 import { openSheet } from "./overlay.js";
@@ -11,7 +11,7 @@ import { downloadMedicationCalendar } from "./reminders.js";
 import { Signals } from "./signals.js";
 import { save, state, storageWorks, subscribe } from "./store.js";
 import { finishedToday, taskHistory, taskProgress, todaysTasks } from "./taskStatus.js";
-import { fmtTime, nowMins, toMins, todayKey } from "./time.js";
+import { fmtTime, toMins, todayKey } from "./time.js";
 import { toast } from "./toast.js";
 import type { Medication, RoutineStep, Task } from "./types.js";
 import { removeWithUndo } from "./undo.js";
@@ -63,28 +63,30 @@ function saveWithPop(key: string): void {
   justChecked = null;
 }
 
-function setDoseTaken(med: Medication, time: string, taken: boolean): void {
-  const key = todayKey();
-  const times = (med.log[key] ?? []).filter((t) => t !== time);
+/** Log or un-log a dose under `day`: the day it belongs to, which around midnight isn't always today. */
+function setDoseTaken(med: Medication, time: string, taken: boolean, day: string): void {
+  const times = (med.log[day] ?? []).filter((t) => t !== time);
   if (taken) times.push(time);
-  med.log[key] = times;
+  med.log[day] = times;
 }
 
 function toggleMed(med: Medication, time: string, from: DOMRect): void {
-  if (medTakenToday(med, time)) {
-    setDoseTaken(med, time, false);
+  const { day } = doseOccurrence(time);
+  if (isDoseTaken(med, time)) {
+    setDoseTaken(med, time, false, day);
     save();
     return;
   }
-  setDoseTaken(med, time, true);
+  setDoseTaken(med, time, true, day);
   saveWithPop(`med:${med.id}:${time}`);
 
-  if (allDosesTaken(state.meds, todayKey())) {
+  if (allDosesTaken(state.meds, day)) {
     const streak = medStreak(state.meds);
+    const which = day === todayKey() ? "today" : "for last night";
     const message =
       streak >= 2
-        ? `Every dose today, taken. That's ${streak} days in a row.`
-        : "Every dose today, taken.";
+        ? `Every dose ${which}, taken. That's ${streak} days in a row.`
+        : `Every dose ${which}, taken.`;
     celebrate(message, "big", from);
     return;
   }
@@ -97,7 +99,7 @@ function toggleMed(med: Medication, time: string, from: DOMRect): void {
       action: {
         label: "Undo",
         run: () => {
-          setDoseTaken(med, time, false);
+          setDoseTaken(med, time, false, day);
           save();
         },
       },
@@ -176,7 +178,7 @@ function renderMeds(): void {
   }
 
   for (const { med, time } of rows) {
-    const taken = medTakenToday(med, time);
+    const taken = isDoseTaken(med, time);
     const key = `med:${med.id}:${time}`;
     const item = el("div", `item${taken ? " done" : ""}${key === justChecked ? " just-done" : ""}`);
     const check = checkButton(
@@ -187,7 +189,7 @@ function renderMeds(): void {
     );
     const body = el("div", "body");
     body.appendChild(el("div", "t", med.name + (med.dose ? ` · ${med.dose}` : "")));
-    const due = !taken && toMins(time) <= nowMins();
+    const due = !taken && doseOccurrence(time).minutesLate >= 0;
     const chip = el("span", `time-chip${due ? " due" : ""}`, fmtTime(time) + (due ? " · due" : ""));
     const ask = el("button", "askbtn", "Ask");
     ask.title = "Get ready to call someone about this medication";
@@ -545,10 +547,9 @@ function renderNotes(): void {
 function renderDue(): void {
   const slot = $("#dueSlot");
   slot.innerHTML = "";
-  const minutes = nowMins();
   const due = state.meds.flatMap((med) =>
     med.times
-      .filter((t) => toMins(t) <= minutes && !medTakenToday(med, t))
+      .filter((t) => doseOccurrence(t).minutesLate >= 0 && !isDoseTaken(med, t))
       .map((time) => ({ med, time })),
   );
   if (!due.length) return;
@@ -562,7 +563,10 @@ function renderDue(): void {
     );
     const body = el("div", "body");
     body.appendChild(el("div", "t", med.name + (med.dose ? ` · ${med.dose}` : "")));
-    body.appendChild(el("div", "m", `Scheduled for ${fmtTime(time)}`));
+    const lastNight = doseOccurrence(time).day !== todayKey();
+    body.appendChild(
+      el("div", "m", `Scheduled for ${fmtTime(time)}${lastNight ? " last night" : ""}`),
+    );
     item.append(check, body);
     box.appendChild(item);
   }

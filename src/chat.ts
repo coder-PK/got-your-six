@@ -16,7 +16,7 @@ import { currentView, onViewShown } from "./nav.js";
 import { logProblem } from "./problemLog.js";
 import { Signals } from "./signals.js";
 import { fmtTime } from "./time.js";
-import { medTakenToday } from "./medStatus.js";
+import { isDoseTaken } from "./medStatus.js";
 import { save, state } from "./store.js";
 import {
   viewerSample,
@@ -53,7 +53,7 @@ export function buildContext(now: Date = new Date()): string {
   const meds =
     state.meds
       .map((m) => {
-        const taken = m.times.filter((t) => medTakenToday(m, t)).length;
+        const taken = m.times.filter((t) => isDoseTaken(m, t)).length;
         return `- ${m.name}${m.dose ? ` (${m.dose})` : ""} at ${m.times.map(fmtTime).join(", ")} — today: ${taken} of ${m.times.length} taken`;
       })
       .join("\n") || "- none saved";
