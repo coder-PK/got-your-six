@@ -97,13 +97,24 @@ function parseTask(raw: unknown): Task | null {
   if (!isRecord(raw)) return null;
   const title = text(raw.title, 140).trim();
   if (!title) return null;
-  return {
+  const task: Task = {
     id: text(raw.id, 20) || newId(),
     title,
     note: text(raw.note, 140),
     done: raw.done === true,
     day: text(raw.day, 10),
   };
+  if (Array.isArray(raw.steps)) {
+    const steps = list(raw.steps, MAX_ROUTINE_STEPS, (step) => {
+      if (!isRecord(step)) return null;
+      const value = text(step.text, 200).trim();
+      return value ? { text: value, done: step.done === true } : null;
+    });
+    if (steps.length) task.steps = steps;
+  }
+  const doneAt = finite(raw.doneAt);
+  if (task.done && doneAt !== null) task.doneAt = doneAt;
+  return task;
 }
 
 export const MAX_ROUTINE_STEPS = 20;

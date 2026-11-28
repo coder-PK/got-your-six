@@ -2,17 +2,18 @@ import { openMedCall } from "./care.js";
 import { celebrate, MESSAGES, pickMessage } from "./celebrate.js";
 import { $, $$, CHECK_ICON, el } from "./dom.js";
 import { openAddMed, openAddNote, openAddTask } from "./forms.js";
-import { openGround } from "./ground.js";
+import { openGround, walkSteps } from "./ground.js";
 import { allDosesTaken, doseTiming, medStreak, medTakenToday } from "./medStatus.js";
 import { show } from "./nav.js";
 import { leaveSampleData } from "./onboarding.js";
+import { openSheet } from "./overlay.js";
 import { downloadMedicationCalendar } from "./reminders.js";
 import { Signals } from "./signals.js";
 import { save, state, storageWorks, subscribe } from "./store.js";
-import { taskProgress, todaysTasks } from "./taskStatus.js";
+import { finishedToday, taskHistory, taskProgress, todaysTasks } from "./taskStatus.js";
 import { fmtTime, nowMins, toMins, todayKey } from "./time.js";
 import { toast } from "./toast.js";
-import type { Medication, Task } from "./types.js";
+import type { Medication, RoutineStep, Task } from "./types.js";
 import { removeWithUndo } from "./undo.js";
 import { viewerSample } from "./viewerClaude.js";
 
@@ -105,11 +106,12 @@ function toggleMed(med: Medication, time: string, from: DOMRect): void {
 }
 
 function toggleTask(task: Task, from: DOMRect): void {
-  task.done = !task.done;
-  if (!task.done) {
+  if (task.done) {
+    setDone(task, false);
     save();
     return;
   }
+  setDone(task, true);
   saveWithPop(`task:${task.id}`);
   const { done, total } = taskProgress(state.tasks, todayKey());
   if (total >= 2 && done === total) celebrate("Everything on today's list is done.", "big", from);
@@ -215,42 +217,302 @@ function renderMeds(): void {
   );
 }
 
+/** Routines on Today the person has opened, so a redraw keeps them open. */
+const openRoutines = new Set<string>();
+/** How long a finished task stays on the list, so its tick and celebration can be seen. */
+const LINGER_MS = 2200;
+/** Tasks just finished, still on the list for a moment before moving under Done today. */
+const lingering = new Set<string>();
+let showDoneToday = false;
+
+/** Finish or reopen a task, remembering when it was finished for the history. */
+function setDone(task: Task, done: boolean): void {
+  task.done = done;
+  if (!done) {
+    delete task.doneAt;
+    lingering.delete(task.id);
+    return;
+  }
+  task.doneAt = Date.now();
+  lingering.add(task.id);
+  setTimeout(() => {
+    lingering.delete(task.id);
+    renderTasks();
+  }, LINGER_MS);
+}
+
+/** Mark a routine's step done; the routine is done once every step is. */
+function markStep(task: Task, steps: RoutineStep[], index: number): void {
+  const step = steps[index];
+  if (!step || step.done) return;
+  step.done = true;
+  if (steps.every((s) => s.done)) setDone(task, true);
+}
+
+/** Take back a step ticked by mistake; the routine is open again. */
+function unmarkStep(task: Task, steps: RoutineStep[], index: number): void {
+  const step = steps[index];
+  if (!step?.done) return;
+  step.done = false;
+  if (task.done) setDone(task, false);
+}
+
+function finishRoutine(task: Task, from?: DOMRect): void {
+  celebrate(`You finished “${task.title}”.`, "big", from);
+}
+
+/**
+ * A routine sent from Plan: one line with its progress and next step, which opens to show
+ * every step in order. Only the next step can be ticked, and only the last ticked one
+ * unticked, so it stays step by step.
+ */
+function routineItem(task: Task, steps: RoutineStep[]): HTMLElement {
+  const doneCount = steps.filter((s) => s.done).length;
+  const nextIndex = steps.findIndex((s) => !s.done);
+  const lastDoneIndex = (nextIndex === -1 ? steps.length : nextIndex) - 1;
+  const isOpen = openRoutines.has(task.id);
+  const item = el(
+    "div",
+    `item routine${task.done ? " done" : ""}${justChecked?.startsWith(`step:${task.id}:`) ? " just-done" : ""}`,
+  );
+
+  // Not a button: it ticks itself once every step is done.
+  const box = el("span", `check routine-box${task.done ? " complete" : ""}`);
+  box.setAttribute("aria-hidden", "true");
+  box.innerHTML = CHECK_ICON;
+
+  const body = el("div", "body");
+  const toggle = el("button", "routine-toggle");
+  toggle.setAttribute("aria-expanded", String(isOpen));
+  toggle.append(
+    el("span", "t", task.title),
+    el(
+      "span",
+      "m",
+      task.done
+        ? `All ${steps.length} steps done`
+        : `${doneCount} of ${steps.length} steps · Next: ${steps[nextIndex]?.text ?? ""}`,
+    ),
+  );
+  toggle.onclick = () => {
+    if (isOpen) openRoutines.delete(task.id);
+    else openRoutines.add(task.id);
+    renderTasks();
+  };
+  body.appendChild(toggle);
+
+  if (isOpen) {
+    const list = el("ol", "routine-steps");
+    steps.forEach((step, index) => {
+      const row = el("li", step.done ? "step-done" : index === nextIndex ? "next" : "later");
+      if (index === nextIndex) {
+        row.appendChild(
+          checkButton(false, `Done: ${step.text}`, `step:${task.id}:${index}`, (from) => {
+            markStep(task, steps, index);
+            saveWithPop(`step:${task.id}:${index}`);
+            if (task.done) finishRoutine(task, from);
+            else celebrate(`Step ${index + 1} of ${steps.length} done.`, "small", from);
+          }),
+        );
+      } else if (index === lastDoneIndex) {
+        row.appendChild(
+          checkButton(true, `Not done: ${step.text}`, `step:${task.id}:${index}`, () => {
+            unmarkStep(task, steps, index);
+            save();
+          }),
+        );
+      } else {
+        const mark = el("span", `check step-mark${step.done ? " complete" : ""}`);
+        mark.setAttribute("aria-hidden", "true");
+        mark.innerHTML = CHECK_ICON;
+        row.appendChild(mark);
+      }
+      row.appendChild(el("span", "step-text", step.text));
+      list.appendChild(row);
+    });
+    body.appendChild(list);
+
+    if (!task.done) {
+      const walk = el("button", "btn small", "Walk me through it");
+      walk.onclick = () =>
+        walkSteps(
+          task.title,
+          steps.map((s) => s.text),
+          {
+            startAt: nextIndex,
+            onStepDone: (index) => {
+              markStep(task, steps, index);
+              save();
+            },
+            onFinish: (from) => finishRoutine(task, from),
+          },
+        );
+      body.appendChild(walk);
+    }
+  }
+
+  const remove = el("button", "xbtn", "×");
+  remove.setAttribute("aria-label", `Remove ${task.title}`);
+  remove.onclick = () => removeWithUndo(state.tasks, task, `Removed “${task.title}”.`);
+  item.append(box, body, remove);
+  return item;
+}
+
+function taskItem(task: Task): HTMLElement {
+  const key = `task:${task.id}`;
+  const item = el(
+    "div",
+    `item${task.done ? " done" : ""}${key === justChecked ? " just-done" : ""}`,
+  );
+  const check = checkButton(
+    task.done,
+    `${task.done ? "Mark not done" : "Mark done"}: ${task.title}`,
+    key,
+    (from) => toggleTask(task, from),
+  );
+  const body = el("div", "body");
+  body.appendChild(el("div", "t", task.title));
+  if (task.note) body.appendChild(el("div", "m", task.note));
+  const remove = el("button", "xbtn", "×");
+  remove.setAttribute("aria-label", `Remove ${task.title}`);
+  remove.onclick = () => removeWithUndo(state.tasks, task, `Removed “${task.title}”.`);
+  item.append(check, body, remove);
+  return item;
+}
+
+function finishedTime(task: Task): string {
+  return task.doneAt === undefined
+    ? ""
+    : new Date(task.doneAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+}
+
+/** "Done today (3)": what was finished today, folded away, where a mistake can be unticked. */
+function doneTodaySection(finished: Task[]): HTMLElement {
+  const wrap = el("div", "done-today");
+  const toggle = el("button", "done-toggle", `Done today (${finished.length})`);
+  toggle.setAttribute("aria-expanded", String(showDoneToday));
+  toggle.onclick = () => {
+    showDoneToday = !showDoneToday;
+    renderTasks();
+  };
+  wrap.appendChild(toggle);
+  if (!showDoneToday) return wrap;
+
+  for (const task of finished) {
+    const item = el("div", "item done");
+    const check = checkButton(true, `Mark not done: ${task.title}`, `task:${task.id}`, () => {
+      // A routine comes back with its last step open again.
+      if (task.steps) unmarkStep(task, task.steps, task.steps.length - 1);
+      else setDone(task, false);
+      save();
+    });
+    const body = el("div", "body");
+    body.appendChild(el("div", "t", task.title));
+    const time = finishedTime(task);
+    if (time) body.appendChild(el("div", "m", `Finished at ${time}`));
+    item.append(check, body);
+    wrap.appendChild(item);
+  }
+  wrap.appendChild(historyButton());
+  return wrap;
+}
+
+function historyButton(): HTMLButtonElement {
+  const button = el("button", "btn small ghost", "See history");
+  button.style.marginTop = "8px";
+  button.onclick = openTaskHistory;
+  return button;
+}
+
+function dayLabel(day: string): string {
+  const today = new Date();
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
+  if (day === todayKey(today)) return "Today";
+  if (day === todayKey(yesterday)) return "Yesterday";
+  const [year, month, date] = day.split("-").map(Number);
+  return new Date(year ?? 0, (month ?? 1) - 1, date ?? 1).toLocaleDateString(undefined, {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  });
+}
+
+function stepsNote(task: Task): string {
+  if (!task.steps) return "";
+  const done = task.steps.filter((s) => s.done).length;
+  return task.done ? ` · ${task.steps.length} steps` : ` · ${done} of ${task.steps.length} steps`;
+}
+
+/** The last two weeks: what was finished and when, and what was left unfinished. */
+function openTaskHistory(): void {
+  openSheet((sheet) => {
+    sheet.appendChild(el("h2", "", "Task history"));
+    sheet.appendChild(
+      el(
+        "p",
+        "sub",
+        "The last 14 days on this device: what you finished, and what was left unfinished.",
+      ),
+    );
+    const days = taskHistory(state.tasks);
+    if (!days.length) {
+      sheet.appendChild(el("p", "empty", "Nothing logged yet."));
+      return;
+    }
+    for (const day of days) {
+      const section = el("section");
+      section.appendChild(el("h3", undefined, dayLabel(day.day)));
+      if (day.finished.length) {
+        section.appendChild(el("div", "history-label", "Finished"));
+        const list = el("ul", "history-list");
+        for (const task of day.finished) {
+          const time = finishedTime(task);
+          list.appendChild(
+            el("li", undefined, `${task.title}${stepsNote(task)}${time ? ` · ${time}` : ""}`),
+          );
+        }
+        section.appendChild(list);
+      }
+      if (day.unfinished.length) {
+        section.appendChild(el("div", "history-label", "Not finished"));
+        const list = el("ul", "history-list unfinished");
+        for (const task of day.unfinished) {
+          list.appendChild(el("li", undefined, `${task.title}${stepsNote(task)}`));
+        }
+        section.appendChild(list);
+      }
+      sheet.appendChild(section);
+    }
+  });
+}
+
 function renderTasks(): void {
   const list = $("#taskList");
   list.innerHTML = "";
   const today = todayKey();
-  const tasks = todaysTasks(state.tasks, today);
-  if (!tasks.length) {
+  // Finished tasks leave the list once their moment is over; they're kept under Done today.
+  const shown = todaysTasks(state.tasks, today).filter(
+    (task) => !task.done || lingering.has(task.id),
+  );
+  const finished = finishedToday(state.tasks, today).filter((task) => !lingering.has(task.id));
+
+  if (!shown.length) {
     list.appendChild(
       el(
         "div",
         "empty",
-        "Nothing on the list. If there's one thing you've been putting off, put it here and the Plan tab will cut it into pieces.",
+        finished.length
+          ? "Everything on today's list is done."
+          : "Nothing on the list. If there's one thing you've been putting off, put it here and the Plan tab will cut it into pieces.",
       ),
     );
-    return;
   }
-  for (const task of tasks) {
-    const key = `task:${task.id}`;
-    const item = el(
-      "div",
-      `item${task.done ? " done" : ""}${key === justChecked ? " just-done" : ""}`,
-    );
-    const check = checkButton(
-      task.done,
-      `${task.done ? "Mark not done" : "Mark done"}: ${task.title}`,
-      key,
-      (from) => toggleTask(task, from),
-    );
-    const body = el("div", "body");
-    body.appendChild(el("div", "t", task.title));
-    if (task.note) body.appendChild(el("div", "m", task.note));
-    const remove = el("button", "xbtn", "×");
-    remove.setAttribute("aria-label", `Remove ${task.title}`);
-    remove.onclick = () => removeWithUndo(state.tasks, task, `Removed “${task.title}”.`);
-    item.append(check, body, remove);
-    list.appendChild(item);
+  for (const task of shown) {
+    list.appendChild(task.steps ? routineItem(task, task.steps) : taskItem(task));
   }
+  if (finished.length) list.appendChild(doneTodaySection(finished));
+  else if (taskHistory(state.tasks).length) list.appendChild(historyButton());
 }
 
 function renderNotes(): void {

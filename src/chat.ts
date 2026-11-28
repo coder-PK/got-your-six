@@ -61,7 +61,11 @@ export function buildContext(now: Date = new Date()): string {
     state.tasks
       .filter((t) => !t.done)
       .slice(0, 12)
-      .map((t) => `- ${t.title}`)
+      .map((t) =>
+        t.steps
+          ? `- ${t.title} (routine: ${t.steps.filter((s) => s.done).length} of ${t.steps.length} steps done)`
+          : `- ${t.title}`,
+      )
       .join("\n") || "- none";
   const team =
     state.providers.map((p) => `- ${p.name} (${p.role})`).join("\n") || "- nobody saved yet";

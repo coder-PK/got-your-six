@@ -1714,3 +1714,138 @@ summary:active,
   border-color: var(--accent);
   font-weight: 600;
 }
+
+/* ---------- a routine on Today: one item, steps in order ---------- */
+.routine-box {
+  pointer-events: none;
+}
+.routine-box.complete,
+.step-mark.complete {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.routine-box.complete svg,
+.step-mark.complete svg {
+  opacity: 1;
+}
+.routine-toggle {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  width: 100%;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  color: inherit;
+}
+.routine-toggle .t::after {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 9px;
+  border-right: 2px solid var(--ink-3);
+  border-bottom: 2px solid var(--ink-3);
+  transform: translateY(-3px) rotate(45deg);
+  transition: transform 0.2s ease;
+}
+.routine-toggle[aria-expanded="true"] .t::after {
+  transform: translateY(1px) rotate(225deg);
+}
+.routine-steps {
+  list-style: none;
+  margin: 12px 0 10px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.routine-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14.5px;
+}
+.routine-steps .check,
+.routine-steps .step-mark {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+}
+.routine-steps .step-text {
+  padding-top: 2px;
+}
+.routine-steps li.next {
+  background: var(--accent-soft);
+  border-radius: 10px;
+  padding: 8px;
+  margin: 0 -8px;
+  font-weight: 600;
+}
+.routine-steps li.step-done .step-text {
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+.routine-steps li.later .step-text {
+  color: var(--ink-2);
+}
+.item.routine.done .routine-toggle .t {
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+/* Steps after the next one can't be ticked yet, so their boxes stay faint. */
+.routine-steps li.later .step-mark {
+  opacity: 0.4;
+  border-style: dashed;
+}
+
+/* ---------- Done today and the task history ---------- */
+.done-today {
+  border-top: 1px solid var(--line);
+  margin-top: 4px;
+  padding-top: 10px;
+}
+.done-toggle {
+  background: transparent;
+  border: 0;
+  padding: 4px 0;
+  color: var(--ink-2);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.done-toggle::after {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 8px;
+  border-right: 2px solid var(--ink-3);
+  border-bottom: 2px solid var(--ink-3);
+  transform: translateY(-3px) rotate(45deg);
+}
+.done-toggle[aria-expanded="true"]::after {
+  transform: translateY(1px) rotate(225deg);
+}
+.done-today .item:first-of-type {
+  border-top: 0;
+}
+.history-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-3);
+  letter-spacing: 0.02em;
+  margin-top: 8px;
+}
+.history-list {
+  margin: 4px 0 0;
+  padding-left: 20px;
+  font-size: 14.5px;
+}
+.history-list li {
+  margin-bottom: 3px;
+}
+.history-list.unfinished {
+  color: var(--ink-2);
+}

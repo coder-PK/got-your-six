@@ -126,20 +126,31 @@ export function playbookCard(
   const row = el("div", "row");
   const send = el("button", "btn small primary", "Send steps to today");
   send.onclick = () => {
-    for (const step of playbook.steps) {
-      state.tasks.push({
-        id: uid(),
-        title: step,
-        note: playbook.title,
-        done: false,
-        day: todayKey(),
-      });
-    }
-    save();
     // Stay on Plan, so sending steps never feels like being moved somewhere else.
-    toast(`Added ${count} ${count === 1 ? "step" : "steps"} to today's list, on the Today tab.`, {
-      action: { label: "See Today", run: () => show("today") },
+    const seeToday = { label: "See Today", run: () => show("today") };
+    const already = state.tasks.find(
+      (task) => task.steps && !task.done && task.title === playbook.title,
+    );
+    if (already) {
+      toast(`“${playbook.title}” is already on today's list.`, { action: seeToday });
+      return;
+    }
+    // One item that keeps its steps in order, rather than a separate task per step.
+    state.tasks.push({
+      id: uid(),
+      title: playbook.title,
+      note: "",
+      done: false,
+      day: todayKey(),
+      steps: playbook.steps.map((text) => ({ text, done: false })),
     });
+    save();
+    toast(
+      `Added “${playbook.title}” (${count} ${count === 1 ? "step" : "steps"}) to today's list.`,
+      {
+        action: seeToday,
+      },
+    );
   };
   const walk = el("button", "btn small", "Walk me through it");
   walk.onclick = () => walkSteps(playbook.title, playbook.steps);

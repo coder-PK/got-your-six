@@ -335,10 +335,19 @@ function techMove(): void {
 }
 
 /** Step-by-step walkthrough of a playbook, reusing the calm surface. */
-export function walkSteps(title: string, steps: string[]): void {
+export interface WalkOptions {
+  /** Start partway through, such as at a routine's next unfinished step. */
+  startAt?: number;
+  /** Called as each step is done, so a routine on Today keeps up. */
+  onStepDone?: (index: number) => void;
+  /** Replaces the usual "You got through all N steps" celebration. */
+  onFinish?: (from: DOMRect) => void;
+}
+
+export function walkSteps(title: string, steps: string[], options: WalkOptions = {}): void {
   openGroundSurface();
   $("#gBack").onclick = groundMenu;
-  let i = 0;
+  let i = Math.min(Math.max(options.startAt ?? 0, 0), Math.max(steps.length - 1, 0));
   const draw = () => {
     const b = body();
     b.innerHTML = "";
@@ -362,12 +371,16 @@ export function walkSteps(title: string, steps: string[]): void {
     const last = i >= steps.length - 1;
     const next = el("button", "btn primary", last ? "Finished" : "Done — next");
     next.onclick = () => {
+      options.onStepDone?.(i);
       if (last) {
         const from = next.getBoundingClientRect();
         closeGround();
-        const message =
-          steps.length === 1 ? "You did it." : `You got through all ${steps.length} steps.`;
-        celebrate(message, "big", from);
+        if (options.onFinish) options.onFinish(from);
+        else {
+          const message =
+            steps.length === 1 ? "You did it." : `You got through all ${steps.length} steps.`;
+          celebrate(message, "big", from);
+        }
       } else {
         i++;
         draw();

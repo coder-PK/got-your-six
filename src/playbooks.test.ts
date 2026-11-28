@@ -21,7 +21,8 @@ describe("sending a playbook's steps to today", () => {
     Array.from(document.querySelectorAll<HTMLButtonElement>("#playbooks button"))
       .find((b) => b.textContent === "Send steps to today")!
       .click();
-    expect(state.tasks.length).toBe(7);
+    expect(state.tasks).toHaveLength(1);
+    expect(state.tasks[0]?.steps).toHaveLength(7);
     expect(currentView()).toBe("plan");
     expect(document.querySelector(".toast")?.textContent).toMatch(/Today/);
   });

@@ -12,12 +12,22 @@ export interface Medication {
   log: Record<string, string[]>;
 }
 
+/** One step of a routine sent to Today, done in order. */
+export interface RoutineStep {
+  text: string;
+  done: boolean;
+}
+
 export interface Task {
   id: string;
   title: string;
   note: string;
   done: boolean;
   day: string;
+  /** Set when the task is a routine from Plan: its steps in order. Done once every step is. */
+  steps?: RoutineStep[];
+  /** When it was finished (milliseconds), for the task history. Older saved tasks have none. */
+  doneAt?: number;
 }
 
 /** A step-by-step plan the person wrote themselves, shown in Plan like the built-in ones. */
