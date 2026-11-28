@@ -21,6 +21,15 @@ export function openSheet(build: (sheet: HTMLElement) => void): void {
   const close = el("button", "iconbtn close", "Close");
   close.onclick = closeSheet;
   sheet.appendChild(close);
+  // Ground me stays one tap away even with a form open. Anything typed in the form is dropped.
+  if (!document.getElementById("ground")?.classList.contains("open")) {
+    const ground = el("button", "iconbtn close ground-quick", "Ground me");
+    ground.onclick = () => {
+      closeSheet();
+      document.getElementById("groundBtn")?.click();
+    };
+    sheet.appendChild(ground);
+  }
   build(sheet);
   background.classList.add("open");
   syncScrollLock();

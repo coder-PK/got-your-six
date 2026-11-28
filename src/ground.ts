@@ -1,6 +1,6 @@
 import { celebrate } from "./celebrate.js";
 import { $, el } from "./dom.js";
-import { openCrisis, telDigits } from "./help.js";
+import { canDial, openCrisis, openPhoneOnly, telDigits } from "./help.js";
 import { closeSheet, isSheetOpen, syncScrollLock } from "./overlay.js";
 import { Signals } from "./signals.js";
 import { save, state } from "./store.js";
@@ -513,7 +513,8 @@ function stillRough(): void {
     text.append(el("b", undefined, `Call ${contact.name}`), el("small", undefined, contact.phone));
     button.appendChild(text);
     button.onclick = () => {
-      window.location.href = `tel:${telDigits(contact.phone)}`;
+      if (canDial()) window.location.href = `tel:${telDigits(contact.phone)}`;
+      else openPhoneOnly({ kind: "call", number: contact.phone, who: contact.name });
     };
     menu.appendChild(button);
   }

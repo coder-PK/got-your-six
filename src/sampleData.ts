@@ -6,7 +6,13 @@ import type { AppState } from "./types.js";
  * Made-up data so someone can try every screen without typing anything real.
  * Phone numbers use the 555-01xx range, which is reserved for fiction.
  */
-export function buildSampleState(day: string = todayKey()): AppState {
+/** A few minutes before `now` ("HH:MM"), so the first sample dose is due and ticking it is on time. */
+function justBefore(now: Date): string {
+  const minutes = Math.max(0, now.getHours() * 60 + now.getMinutes() - 5);
+  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+}
+
+export function buildSampleState(day: string = todayKey(), now: Date = new Date()): AppState {
   return normalizeState({
     sample: true,
     settings: {
@@ -16,7 +22,13 @@ export function buildSampleState(day: string = todayKey()): AppState {
       welcomed: true,
     },
     meds: [
-      { id: "sample-am", name: "Morning medication", dose: "1 tablet", times: ["08:00"], log: {} },
+      {
+        id: "sample-am",
+        name: "Daily medication",
+        dose: "1 tablet",
+        times: [justBefore(now)],
+        log: {},
+      },
       {
         id: "sample-pm",
         name: "Evening medication",

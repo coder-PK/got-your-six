@@ -136,8 +136,10 @@ export function playbookCard(
       });
     }
     save();
-    show("today");
-    toast(`Added ${count} ${count === 1 ? "step" : "steps"} to today's list.`);
+    // Stay on Plan, so sending steps never feels like being moved somewhere else.
+    toast(`Added ${count} ${count === 1 ? "step" : "steps"} to today's list, on the Today tab.`, {
+      action: { label: "See Today", run: () => show("today") },
+    });
   };
   const walk = el("button", "btn small", "Walk me through it");
   walk.onclick = () => walkSteps(playbook.title, playbook.steps);

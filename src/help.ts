@@ -1,11 +1,87 @@
 import { el, esc } from "./dom.js";
-import { openSheet } from "./overlay.js";
+import { closeSheet, openSheet } from "./overlay.js";
 import { state } from "./store.js";
 
 export const VETERANS_TEXT_LINE = "838255";
 
 export function telDigits(phone: string): string {
   return phone.replace(/[^0-9+]/g, "");
+}
+
+const LIFELINE_CHAT = "https://988lifeline.org/chat/";
+const VETERANS_CHAT = "https://www.veteranscrisisline.net/get-help-now/chat/";
+
+/** Phones and tablets are driven by a finger; laptops (touchscreen or not) by a mouse or trackpad. */
+export function canDial(): boolean {
+  return window.matchMedia?.("(pointer: coarse)").matches ?? false;
+}
+
+export interface PhoneOnlyOptions {
+  kind: "call" | "text";
+  /** The number as people write it: "988", "911", "217-555-0123". */
+  number: string;
+  /** Who it is, for the heading: "988", "Alex", "Sample Pharmacy". */
+  who: string;
+  extension?: string;
+  /** Red number and wording for emergencies and crisis lines. */
+  urgent?: boolean;
+  /** Extra lines under the main one. */
+  notes?: string[];
+  /** An online chat that does work on a computer. */
+  chat?: { href: string; label: string };
+  /** Show a button to the 988 lines (for 911). */
+  offerCrisisLines?: boolean;
+  /** Where Back goes, such as the full list of crisis lines. */
+  back?: { label: string; run: () => void };
+}
+
+/**
+ * What a call or text button does on a computer, which can't dial: say so plainly, show the
+ * number large, and offer what does work here. Never a pretend call.
+ */
+export function openPhoneOnly(options: PhoneOnlyOptions): void {
+  openSheet((sheet) => {
+    const verb = options.kind === "call" ? "Call" : "Text";
+    sheet.appendChild(el("h2", "", `${verb} ${options.who}${options.urgent ? " now" : ""}`));
+    const number = el("div", `big-number${options.urgent ? " urgent" : ""}`, options.number);
+    sheet.appendChild(number);
+    if (options.extension)
+      sheet.appendChild(el("div", "sub", `then extension ${options.extension}`));
+    sheet.appendChild(
+      el(
+        "p",
+        "sub",
+        options.kind === "call"
+          ? `This computer can't make calls. Call ${options.number} from your phone.`
+          : `This computer can't send texts. Text ${options.number} from your phone.`,
+      ),
+    );
+    for (const note of options.notes ?? []) sheet.appendChild(el("p", "sub", note));
+    if (options.chat) {
+      const calls = el("div", "calls");
+      calls.style.marginTop = "14px";
+      calls.appendChild(
+        callLink(options.chat.href, options.chat.label, "Works on this computer", "Chat", true),
+      );
+      sheet.appendChild(calls);
+    }
+    if (options.offerCrisisLines) {
+      const crisis = el("button", "btn wide", "Mental health crisis? 988 instead");
+      crisis.style.marginTop = "16px";
+      crisis.onclick = () => {
+        closeSheet();
+        openCrisis();
+      };
+      sheet.appendChild(crisis);
+    }
+    if (options.back) {
+      const { label, run } = options.back;
+      const back = el("button", "btn wide ghost", label);
+      back.style.marginTop = "10px";
+      back.onclick = run;
+      sheet.appendChild(back);
+    }
+  });
 }
 
 /** The "Getting help right now" sheet. Reachable from every full-screen surface. */
@@ -27,13 +103,39 @@ export function openCrisis(): void {
       el("p", undefined, "Call or text from anywhere in the US. Trained counselors answer."),
     );
     const calls = el("div", "calls");
-    calls.appendChild(callLink("tel:988", "Call 988", "Talk to a counselor now", "988"));
-    calls.appendChild(callLink("sms:988", "Text 988", "If you'd rather not talk out loud", "Text"));
+    const backToLines = { label: "All crisis lines", run: openCrisis };
+    const lifelineChat = { href: LIFELINE_CHAT, label: "Chat with 988 online" };
     calls.appendChild(
-      callLink("https://988lifeline.org/chat/", "Chat online", "988lifeline.org", "Chat", true),
+      callLink("tel:988", "Call 988", "Talk to a counselor now", "988", false, {
+        kind: "call",
+        number: "988",
+        who: "988",
+        urgent: true,
+        notes: ["Veterans: press 1 after dialing."],
+        chat: lifelineChat,
+        back: backToLines,
+      }),
     );
     calls.appendChild(
-      callLink("tel:911", "911", "If someone is in immediate physical danger", "911"),
+      callLink("sms:988", "Text 988", "If you'd rather not talk out loud", "Text", false, {
+        kind: "text",
+        number: "988",
+        who: "988",
+        urgent: true,
+        chat: lifelineChat,
+        back: backToLines,
+      }),
+    );
+    calls.appendChild(callLink(LIFELINE_CHAT, "Chat online", "988lifeline.org", "Chat", true));
+    calls.appendChild(
+      callLink("tel:911", "911", "If someone is in immediate physical danger", "911", false, {
+        kind: "call",
+        number: "911",
+        who: "911",
+        urgent: true,
+        notes: ["A mobile phone can call 911 even without a phone plan. Stay on the line."],
+        back: backToLines,
+      }),
     );
     lifeline.appendChild(calls);
     sheet.appendChild(lifeline);
@@ -49,16 +151,17 @@ export function openCrisis(): void {
     );
     const vCalls = el("div", "calls");
     vCalls.appendChild(
-      callLink("sms:" + VETERANS_TEXT_LINE, "Text 838255", "Veterans Crisis Line", "Text"),
+      callLink("sms:" + VETERANS_TEXT_LINE, "Text 838255", "Veterans Crisis Line", "Text", false, {
+        kind: "text",
+        number: VETERANS_TEXT_LINE,
+        who: VETERANS_TEXT_LINE,
+        urgent: true,
+        chat: { href: VETERANS_CHAT, label: "Chat with the Veterans Crisis Line online" },
+        back: backToLines,
+      }),
     );
     vCalls.appendChild(
-      callLink(
-        "https://www.veteranscrisisline.net/get-help-now/chat/",
-        "Chat online",
-        "veteranscrisisline.net",
-        "Chat",
-        true,
-      ),
+      callLink(VETERANS_CHAT, "Chat online", "veteranscrisisline.net", "Chat", true),
     );
     veterans.appendChild(vCalls);
     sheet.appendChild(veterans);
@@ -69,7 +172,12 @@ export function openCrisis(): void {
       const list = el("div", "calls");
       for (const contact of state.contacts) {
         list.appendChild(
-          callLink(`tel:${telDigits(contact.phone)}`, contact.name, contact.phone, "Call"),
+          callLink(`tel:${telDigits(contact.phone)}`, contact.name, contact.phone, "Call", false, {
+            kind: "call",
+            number: contact.phone,
+            who: contact.name,
+            back: backToLines,
+          }),
         );
       }
       people.appendChild(list);
@@ -83,16 +191,6 @@ export function openCrisis(): void {
       );
     }
     sheet.appendChild(people);
-
-    if (!("ontouchstart" in window)) {
-      sheet.appendChild(
-        el(
-          "p",
-          "foot",
-          "On a computer these buttons may not dial. The numbers are 988 (call or text; veterans press 1) and 911.",
-        ),
-      );
-    }
   });
 }
 
@@ -102,10 +200,19 @@ function callLink(
   detail: string,
   action: string,
   external = false,
+  onComputer?: PhoneOnlyOptions,
 ): HTMLAnchorElement {
   const link = document.createElement("a");
   link.className = "call";
   link.href = href;
+  // Phones dial or text for real; a computer can't, so it explains instead of doing nothing.
+  if (onComputer) {
+    link.onclick = (event) => {
+      if (canDial()) return;
+      event.preventDefault();
+      openPhoneOnly(onComputer);
+    };
+  }
   if (external) {
     link.target = "_blank";
     link.rel = "noopener";

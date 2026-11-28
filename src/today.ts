@@ -14,8 +14,22 @@ import { fmtTime, nowMins, toMins, todayKey } from "./time.js";
 import { toast } from "./toast.js";
 import type { Medication, Task } from "./types.js";
 import { removeWithUndo } from "./undo.js";
+import { viewerSample } from "./viewerClaude.js";
 
 let checkinSkipped = false;
+/** True once claude.ai has offered the visitor's own Claude, so Talk can actually reply. */
+let talkWorks = false;
+
+/** The sample-data banner's "Things to try". Talk is only suggested where it can reply. */
+export function sampleTips(canTalk: boolean): string[] {
+  return [
+    "Check off the medication that's due now, then tap Ask beside it.",
+    "Open Plan, tap a playbook, then “Walk me through it”.",
+    "Open Care and tap “I need a refill”.",
+    ...(canTalk ? ["Open Talk and say what's on your mind."] : []),
+    "Tap Ground me at the bottom.",
+  ];
+}
 /** The item just checked off, so the redraw can animate its check box. */
 let justChecked: string | null = null;
 
@@ -326,14 +340,7 @@ function renderNotices(): void {
     banner.appendChild(el("h3", undefined, "You're looking at sample data"));
     banner.appendChild(el("p", undefined, "Everything here is made up. Things to try:"));
     const list = el("ol");
-    for (const line of [
-      "Check off a medication, then tap Ask beside it.",
-      "Open Plan and tap “Walk me through it”.",
-      "Open Care and tap “I need a refill”.",
-      "Tap Ground me at the bottom.",
-    ]) {
-      list.appendChild(el("li", undefined, line));
-    }
+    for (const line of sampleTips(talkWorks)) list.appendChild(el("li", undefined, line));
     banner.appendChild(list);
     const leave = el("button", "btn small", "Clear sample data and start my own");
     leave.onclick = leaveSampleData;
@@ -424,4 +431,8 @@ export function initToday(): void {
   }
   subscribe(renderToday);
   renderToday();
+  void viewerSample().then((sample) => {
+    talkWorks = sample !== null;
+    if (talkWorks) renderToday();
+  });
 }

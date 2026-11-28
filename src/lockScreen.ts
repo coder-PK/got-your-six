@@ -1,4 +1,5 @@
 import { $, el } from "./dom.js";
+import { canDial } from "./help.js";
 import { hasPin, lockoutMs, verifyPin } from "./lock.js";
 import { syncScrollLock } from "./overlay.js";
 import { eraseAll, state } from "./store.js";
@@ -77,10 +78,26 @@ function draw(): void {
   });
 
   const links = el("div", "lock-links");
-  const help = el("a", "link-btn", "Need help right now? Call 988");
-  help.href = "tel:988";
-  const text = el("a", "link-btn", "Text 988");
-  text.href = "sms:988";
+  // The lock screen sits above every pop-up, so on a computer the help is written right here.
+  const onComputer = !canDial();
+  const help = el(
+    "a",
+    "link-btn",
+    onComputer
+      ? "Need help right now? Chat with 988 online (works on this computer)"
+      : "Need help right now? Call 988",
+  );
+  help.href = onComputer ? "https://988lifeline.org/chat/" : "tel:988";
+  if (onComputer) {
+    help.target = "_blank";
+    help.rel = "noopener";
+  }
+  const text = el(
+    onComputer ? "span" : "a",
+    "link-btn",
+    onComputer ? "Or call or text 988 from your phone" : "Text 988",
+  );
+  if (text instanceof HTMLAnchorElement) text.href = "sms:988";
   const forgot = el("button", "link-btn", "Forgot your PIN? Erase everything and start over");
   forgot.onclick = () => {
     if (

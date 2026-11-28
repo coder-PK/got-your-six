@@ -1,7 +1,7 @@
 import { PROVIDER_ROLES } from "../shared/protocol.js";
 import { checkContact, type ContactInput } from "./contactCheck.js";
 import { $, el, esc } from "./dom.js";
-import { openCrisis, telDigits } from "./help.js";
+import { canDial, openCrisis, openPhoneOnly, telDigits } from "./help.js";
 import { closeSheet, openSheet, syncScrollLock } from "./overlay.js";
 import { save, state, subscribe, uid } from "./store.js";
 import { fmtTime, todayKey } from "./time.js";
@@ -154,41 +154,6 @@ const MYVA411: Provider = {
   note: "National VA line",
 };
 
-/** Phones and tablets are driven by a finger; laptops (touchscreen or not) by a mouse or trackpad. */
-function canDial(): boolean {
-  return window.matchMedia?.("(pointer: coarse)").matches ?? false;
-}
-
-/** On a computer, 911 can't be dialed: say so plainly and point to a phone. Never a pretend call. */
-function openCall911Help(): void {
-  openSheet((sheet) => {
-    sheet.appendChild(el("h2", "", "Call 911 now"));
-    const number = el("div", "big-911", "911");
-    sheet.appendChild(number);
-    sheet.appendChild(
-      el(
-        "p",
-        "sub",
-        "This computer can't make phone calls. Use any phone: a mobile phone can call 911 even without a phone plan.",
-      ),
-    );
-    sheet.appendChild(
-      el(
-        "p",
-        "sub",
-        "If someone could die, call first and stay on the line. Some areas also accept texts to 911, but calling is best.",
-      ),
-    );
-    const crisis = el("button", "btn wide", "Mental health crisis? 988 instead");
-    crisis.style.marginTop = "16px";
-    crisis.onclick = () => {
-      closeSheet();
-      openCrisis();
-    };
-    sheet.appendChild(crisis);
-  });
-}
-
 function telHref(provider: Pick<Provider, "phone" | "ext">): string {
   let number = telDigits(provider.phone);
   if (provider.ext) number += ",," + provider.ext.replace(/[^0-9]/g, ""); // pause, pause, extension
@@ -278,7 +243,17 @@ function renderLadder(): void {
   emergency.onclick = (event) => {
     if (canDial()) return;
     event.preventDefault();
-    openCall911Help();
+    openPhoneOnly({
+      kind: "call",
+      number: "911",
+      who: "911",
+      urgent: true,
+      notes: [
+        "A mobile phone can call 911 even without a phone plan. If someone could die, call first and stay on the line.",
+        "Some areas also accept texts to 911, but calling is best.",
+      ],
+      offerCrisisLines: true,
+    });
   };
   wrap.appendChild(emergency);
 
@@ -301,6 +276,11 @@ function renderLadder(): void {
       "Your nurse line — urgent but not an emergency, medication questions, whether to go in",
     ) as HTMLAnchorElement;
     row.href = telHref(nurse);
+    row.onclick = (event) => {
+      if (canDial()) return;
+      event.preventDefault();
+      openPhoneOnly({ kind: "call", number: nurse.phone, extension: nurse.ext, who: nurse.name });
+    };
     wrap.appendChild(row);
   }
 
@@ -312,6 +292,11 @@ function renderLadder(): void {
       "National VA line, 24/7. Routes you to your facility, an advice nurse, pharmacy, or mental health if you don't know who to call.",
     ) as HTMLAnchorElement;
     va.href = "tel:18006982411";
+    va.onclick = (event) => {
+      if (canDial()) return;
+      event.preventDefault();
+      openPhoneOnly({ kind: "call", number: MYVA411.phone, who: MYVA411.name });
+    };
     wrap.appendChild(va);
   }
 
@@ -456,6 +441,8 @@ interface CallState {
   med: Medication | null;
   ask: string;
   started: number;
+  /** True after a practice call, so the log can say so. */
+  practice: boolean;
 }
 
 let callState: CallState | null = null;
@@ -472,7 +459,14 @@ export function openCall(reasonId: string, options: { med?: Medication } = {}): 
   const reason =
     CALL_REASONS.find((r) => r.id === reasonId) ?? CALL_REASONS[CALL_REASONS.length - 1];
   if (!reason) return;
-  callState = { reason, provider: null, med: options.med ?? null, ask: reason.ask, started: 0 };
+  callState = {
+    reason,
+    provider: null,
+    med: options.med ?? null,
+    ask: reason.ask,
+    started: 0,
+    practice: false,
+  };
   $("#call").classList.add("open");
   syncScrollLock();
   drawWho();
@@ -483,7 +477,7 @@ function startPracticeCall(provider: Provider): void {
   const reason =
     CALL_REASONS.find((r) => r.id === "other") ?? CALL_REASONS[CALL_REASONS.length - 1];
   if (!reason) return;
-  callState = { reason, provider, med: null, ask: reason.ask, started: 0 };
+  callState = { reason, provider, med: null, ask: reason.ask, started: 0, practice: false };
   $("#call").classList.add("open");
   syncScrollLock();
   $("#cBack").classList.remove("hide");
@@ -551,7 +545,7 @@ function drawWho(): void {
       ),
     );
     button.appendChild(text);
-    if (suggested) button.appendChild(el("span", "best", "Best fit"));
+    if (suggested) button.appendChild(el("span", "best", "Usually handles this"));
     button.onclick = () => {
       if (callState) callState.provider = provider;
       drawCall();
@@ -562,6 +556,15 @@ function drawWho(): void {
     .filter((p) => reason.roles.includes(p.role))
     .sort((a, b) => reason.roles.indexOf(a.role) - reason.roles.indexOf(b.role));
   const rest = state.providers.filter((p) => !reason.roles.includes(p.role));
+  if (matches.length) {
+    b.appendChild(
+      el(
+        "div",
+        "sub",
+        "Suggestions come from the kind of contact you saved, like pharmacy or prescriber.",
+      ),
+    ).style.marginTop = "6px";
+  }
   matches.forEach((p) => choose(p, true));
   rest.forEach((p) => choose(p, false));
 
@@ -771,6 +774,7 @@ function drawCall(): void {
 function drawPracticeCall(): void {
   if (!callState?.provider) return;
   stopHoldTimer();
+  callState.practice = true;
   const { provider } = callState;
   const b = callBody();
   b.innerHTML = "";
@@ -805,7 +809,8 @@ function drawPracticeCall(): void {
 function drawAfter(): void {
   if (!callState?.provider) return;
   stopHoldTimer();
-  const { provider, reason } = callState;
+  const { provider, reason, practice } = callState;
+  const logReason = practice ? `Practice call: ${reason.label}` : reason.label;
   const b = callBody();
   b.innerHTML = "";
   b.appendChild(el("div", "gtitle", "How did it go?"));
@@ -852,7 +857,7 @@ function drawAfter(): void {
     state.calllog.push({
       t: Date.now(),
       who: provider.name,
-      reason: reason.label,
+      reason: logReason,
       spokeTo: who.value.trim(),
       outcome: outcome.value.trim(),
     });
@@ -875,7 +880,7 @@ function drawAfter(): void {
     state.calllog.push({
       t: Date.now(),
       who: provider.name,
-      reason: reason.label,
+      reason: logReason,
       spokeTo: "",
       outcome: "Couldn't get through",
     });
@@ -888,6 +893,10 @@ function drawAfter(): void {
 
 export function initCare(): void {
   $("#cClose").onclick = closeCall;
+  $("#cGround").onclick = () => {
+    closeCall();
+    $("#groundBtn").click();
+  };
   $("#cCrisis").onclick = openCrisis;
   $("#cBack").onclick = drawWho;
   $("#addProvBtn").onclick = openAddProvider;

@@ -1675,11 +1675,42 @@ summary:active,
   color: #fff;
   font-weight: 600;
 }
-.big-911 {
-  font-size: 56px;
+
+/* The number on a "use your phone" screen (a computer can't call or text). */
+.big-number {
+  font-size: 44px;
   font-weight: 700;
-  color: var(--alarm);
-  letter-spacing: 0.04em;
-  margin: 10px 0 6px;
+  letter-spacing: 0.03em;
+  margin: 10px 0 4px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
   user-select: all;
+}
+.big-number.urgent {
+  color: var(--alarm);
+}
+
+/* Plan: an arrow shows each playbook opens, and turns when it does. */
+.pb summary::after {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--ink-3);
+  border-bottom: 2px solid var(--ink-3);
+  transform: rotate(45deg);
+  margin: -4px 4px 0 2px;
+  transition: transform 0.2s ease;
+}
+.pb[open] summary::after {
+  transform: rotate(225deg);
+  margin-top: 4px;
+}
+
+/* Ground me at the top of every form, beside Close. */
+.sheet .ground-quick {
+  color: var(--accent);
+  border-color: var(--accent);
+  font-weight: 600;
 }
