@@ -538,18 +538,20 @@ function renderNotes(): void {
     );
     return;
   }
-  for (const note of state.notes) {
+  state.notes.forEach((note, index) => {
     const item = el("div", "item");
     const body = el("div", "body");
-    const quote = el("div", "t", note);
-    quote.style.cssText = 'font-weight:400;font-family:"Newsreader",Georgia,serif;font-size:16.5px';
+    // Tapping a note opens it for editing.
+    const quote = el("button", "t note-edit", note);
+    quote.setAttribute("aria-label", `Edit note: ${note.slice(0, 60)}`);
+    quote.onclick = () => openAddNote(index);
     body.appendChild(quote);
     const remove = el("button", "xbtn", "×");
     remove.setAttribute("aria-label", "Remove note");
     remove.onclick = () => removeWithUndo(state.notes, note, "Note removed.");
     item.append(body, remove);
     list.appendChild(item);
-  }
+  });
 }
 
 function renderDue(): void {
@@ -626,7 +628,11 @@ function renderNotices(): void {
   if (!state.settings.hideGettingStarted) {
     const steps = [
       { done: state.meds.length > 0, label: "Add a medication", action: openAddMed },
-      { done: state.notes.length > 0, label: "Write a note to yourself", action: openAddNote },
+      {
+        done: state.notes.length > 0,
+        label: "Write a note to yourself",
+        action: () => openAddNote(),
+      },
       {
         done: state.providers.length > 0,
         label: "Save a clinician or pharmacy",
@@ -684,7 +690,7 @@ export function renderToday(): void {
 export function initToday(): void {
   $("#addMedBtn").onclick = openAddMed;
   $("#addTaskBtn").onclick = openAddTask;
-  $("#addNoteBtn").onclick = openAddNote;
+  $("#addNoteBtn").onclick = () => openAddNote();
   $("#skipCheckin").onclick = () => {
     checkinSkipped = true;
     renderCheckin();

@@ -23,6 +23,7 @@ Milestone: a classmate opens a link, taps "Try with sample data", and can use al
 - 2026-11-27 — Late-night doses count for the right day: an evening dose ticked after midnight is last night's (on time if within an hour, shown in Due now as "last night"), and tonight's dose stays untaken. The student tested it by setting their laptop's clock to 12:10 AM.
 - 2026-11-27 — The claude.ai link (https://claude.ai/artifact/JBVgUhkHV7tomtb8SnwhXR) republished with everything up to the late-night dose fix.
 - 2026-11-29 — "Are you sure?" asked inside the app instead of the browser's pop-up (which claude.ai blocks): removing a medication or care team contact, loading or clearing sample data, restoring a backup, erasing everything, and "Forgot your PIN?" on the lock screen. "Keep" is the main button; the action is in red. The student checked Keep and Remove.
+- 2026-11-29 — Ground me reads as the panic button ("Ground me / panic? tap here") and one tap starts the breathing pacer, with "Try something else" for the other exercises. Talk's welcome shows tappable examples of what it can do (add a task, add a medication, break something into steps). Notes can be edited by tapping them. The student checked all three. The claude.ai link was republished with them (version 4).
 
 ## Built, waiting for the student to try (2026-10-30 to 2026-11-10)
 
@@ -58,13 +59,13 @@ Everything below was built and checked by Claude (62 automated tests, strict typ
 ## Next
 
 1. **A public link for other devices.** The student's group suggested Lumen (2026-11-03). Waiting on the student: what Lumen is, who pays for it, and whether others may use their access. The student declined an Anthropic API key on their own account (see Decisions).
-2. **The claude.ai version:** republish so it has the in-app "Are you sure?" questions (built and checked 2026-11-29); until then its Remove, Clear sample data, Restore and Erase buttons do nothing there. It's private until shared from the page's Share button.
+2. **The claude.ai version:** republished 2026-11-29 (version 4) with everything the student has checked. It's private until shared from the page's Share button.
 3. Act on the rest of the 2026-10-27 classmate feedback (Shamba and Michael tried it on the student's laptop; see Decisions). Points not yet addressed:
    - ~~Plan felt like it "diverts to a scheduler"~~: addressed 2026-11-27 (sending steps stays on Plan, and a routine arrives on Today as one step-by-step item).
-   - Shamba asked for a panic button. Ground me is meant to be that, but wasn't recognised as one (it's now one tap away from every form and the call screen, but still isn't named as a panic button). Shamba also wanted the colours for symptoms changed.
+   - ~~Shamba asked for a panic button~~: addressed 2026-11-29 ("Ground me / panic? tap here", one tap starts breathing). Shamba also wanted the colours for symptoms changed (left as they are: nobody knew what Shamba meant, and the student likes the current colours).
    - ~~Michael couldn't tell where the Care tab's suggestions come from~~: addressed 2026-11-27 ("Usually handles this" plus a line explaining suggestions come from the kind of contact saved).
-   - Michael wanted Talk to take actions in the app. It can already add tasks and medications, but he didn't discover that.
-   - From a simulated first-time user: what "Losing it" on the check-in scale means and what choosing 4 or 5 does; whether data is saved after closing the tab; how to edit a note.
+   - ~~Michael wanted Talk to take actions in the app~~: it already could; since 2026-11-29 Talk's welcome shows tappable examples of adding a task and a medication.
+   - From a simulated first-time user: what "Losing it" on the check-in scale means and what choosing 4 or 5 does; whether data is saved after closing the tab; ~~how to edit a note~~ (tap it, since 2026-11-29).
    - Later, share the deployed link so a classmate can try it on their own device.
 4. Test the installed PWA and calendar reminders on a real phone (see Validation plan, items 5 and 12).
 5. More features that keep people engaged. The student's partner tried the app, and the interactive, engaging part was what they noticed most, so the student wants to build more of it. One idea: celebrate calm moments too, such as finishing a Ground me exercise or making a call from Care.
@@ -135,6 +136,7 @@ How agents and people check that the app actually works, from single features up
 - **2026-11-05 — A dark mode button in the header,** instead of only the setting in Setup, because the student couldn't find dark mode at night. Icon only on narrow screens so the title stays on one line.
 - **2026-11-10 — Validation plan, with simulated users first.** The student built it from a brainstorm and classmates' ideas; personas fit an app for people who may be overwhelmed or tired. Money-calculation tests don't apply (no money in the app); time and dose tests stand in for them.
 - **2026-11-12 — Practice calls only on computers; crisis numbers always real links.** A computer can't dial, so the big Call button there opens a practice screen; phones keep dialing for real so nothing that works breaks. 988 and 911 must never become pretend. Phone vs computer is decided by whether the main input is a finger, since touchscreen laptops also report touch.
+- **2026-11-29 — Ground me is the panic button.** Shamba asked for a panic button and didn't recognise Ground me as one. The student chose a clearer label ("panic? tap here") and one tap straight into breathing, over a one-time tip. The colours for symptoms Shamba mentioned were left unchanged: nobody knew which colours were meant, and the student likes them.
 - **2026-11-29 — Ask "Are you sure?" inside the app, everywhere.** claude.ai blocks the browser's confirm pop-up (it silently answers no), which left several buttons dead on the shared link. An in-app question works the same on every host and lets the safe choice ("Keep") be the obvious one.
 - **2026-11-27 — A routine is one item on Today, and finished tasks move off the list but are logged.** The student found seven separate tasks confusing for something meant to be step by step, and chose one item with its steps inside over an item that only opens the walk-through or a group of separate tasks. They wanted finished tasks off the screen so it doesn't clog, with a record of what was and wasn't finished.
 - **2026-11-19 — Contact names letters only; phone numbers US-only.** The student chose letters only (no store numbers in names) and, after seeing the 7–15 digit rule, US numbers only for now.

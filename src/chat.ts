@@ -27,6 +27,12 @@ import {
 } from "./viewerClaude.js";
 
 const MAX_TOOL_ROUNDS = 4;
+/** Shown in Talk's welcome so people discover it can add tasks and medications for them. */
+const TALK_EXAMPLES = [
+  "Remind me to call the pharmacy today",
+  "Add my evening medication at 9 PM",
+  "Break doing laundry into small steps",
+];
 const MAX_MESSAGE_CHARS = 3500;
 const MAX_CONTEXT_CHARS = 3800;
 
@@ -297,7 +303,27 @@ function renderChatHistory(): void {
   if (!state.chat.length) {
     const intro = el("div", "msg six");
     intro.textContent =
-      "I can help you get through the day — medications, appointments, the stuff that's easy to put off, or just talking it out.\n\nIf you want something broken into steps, tell me what it is. If you'd rather not type, the Ground me button at the bottom works without saying a word.";
+      "I can help you get through the day — medications, appointments, the stuff that's easy to put off, or just talking it out.\n\nI can also add things to the app for you: tasks for today and medication reminders. Tap one to try it.";
+    // Examples show what Talk can do; tapping one puts it in the message box, ready to send.
+    const examples = el("div", "talk-examples");
+    for (const text of TALK_EXAMPLES) {
+      const example = el("button", "talk-example", text);
+      example.onclick = () => {
+        const box = $<HTMLTextAreaElement>("#chatBox");
+        box.value = text;
+        box.dispatchEvent(new Event("input"));
+        box.focus();
+      };
+      examples.appendChild(example);
+    }
+    intro.append(
+      examples,
+      el(
+        "div",
+        "talk-intro-foot",
+        "If you'd rather not type, the Ground me button at the bottom works without saying a word.",
+      ),
+    );
     thread.appendChild(intro);
     return;
   }

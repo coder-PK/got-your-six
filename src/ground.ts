@@ -182,7 +182,9 @@ function techBreathe(): void {
     save();
     techBreathe();
   };
-  actions.append(done, swap);
+  const other = el("button", "btn small", "Try something else");
+  other.onclick = groundMenu;
+  actions.append(done, swap, other);
 
   b.append(phaseLabel, wrap, rounds, hint, actions);
   if (reduced)
@@ -549,9 +551,10 @@ export function initGround(): void {
   $("#gClose").onclick = closeGround;
   $("#gCrisis").onclick = openCrisis;
   $("#gBack").onclick = groundMenu;
+  // The panic button: one tap starts the breathing pacer; the other exercises are a tap away.
   $("#groundBtn").onclick = () => {
     Signals.add("manual", "You tapped Ground me", 0);
-    openGround();
+    openGround("breathe");
   };
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;

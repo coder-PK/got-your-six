@@ -125,9 +125,11 @@ export function openAddTask(): void {
   });
 }
 
-export function openAddNote(): void {
+/** Write a new note, or change the note at `editIndex` (its words are filled in). */
+export function openAddNote(editIndex?: number): void {
+  const original = editIndex === undefined ? undefined : state.notes[editIndex];
   openSheet((sheet) => {
-    sheet.appendChild(el("h2", "", "A note to yourself"));
+    sheet.appendChild(el("h2", "", original === undefined ? "A note to yourself" : "Edit note"));
     sheet.appendChild(
       el(
         "p",
@@ -140,6 +142,7 @@ export function openAddNote(): void {
     text.placeholder = "e.g. This always passes. Give it twenty minutes.";
     text.style.marginTop = "12px";
     text.setAttribute("aria-label", "Note to yourself");
+    text.value = original ?? "";
     sheet.appendChild(text);
     const saveButton = el("button", "btn primary wide", "Save note");
     saveButton.style.marginTop = "14px";
@@ -150,10 +153,18 @@ export function openAddNote(): void {
         text.focus();
         return;
       }
-      state.notes.push(value);
+      // Edit in place, unless the list changed underneath: then look the note up by its words.
+      const index =
+        original === undefined
+          ? -1
+          : state.notes[editIndex ?? -1] === original
+            ? (editIndex ?? -1)
+            : state.notes.indexOf(original);
+      if (index >= 0) state.notes[index] = value;
+      else state.notes.push(value);
       save();
       closeSheet();
-      toast("Note saved.");
+      toast(original === undefined ? "Note saved." : "Note updated.");
     };
     sheet.appendChild(saveButton);
     setTimeout(() => text.focus(), 80);
