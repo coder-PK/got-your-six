@@ -1849,3 +1849,23 @@ summary:active,
 .history-list.unfinished {
   color: var(--ink-2);
 }
+
+/* ---------- asking before something that can't easily be undone ---------- */
+.confirm-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+}
+.confirm-row .btn {
+  flex: 1 1 140px;
+}
+.lock-erase {
+  margin-top: 18px;
+  padding: 14px;
+  border: 1px solid var(--alarm);
+  border-radius: 12px;
+  background: var(--alarm-soft);
+  font-size: 14px;
+  text-align: left;
+}

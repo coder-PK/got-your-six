@@ -99,17 +99,34 @@ function draw(): void {
   );
   if (text instanceof HTMLAnchorElement) text.href = "sms:988";
   const forgot = el("button", "link-btn", "Forgot your PIN? Erase everything and start over");
+  // The lock screen covers every pop-up, so the question is asked right here on it.
+  const erasePanel = el("div", "lock-erase hide");
+  erasePanel.setAttribute("role", "alertdialog");
+  erasePanel.appendChild(
+    el(
+      "p",
+      undefined,
+      "This erases everything saved in the app on this device, including your PIN. It can't be undone.",
+    ),
+  );
+  const keep = el("button", "btn primary", "Keep my data");
+  keep.onclick = () => {
+    erasePanel.classList.add("hide");
+    forgot.classList.remove("hide");
+    input.focus();
+  };
+  const erase = el("button", "btn danger", "Erase everything");
+  erase.onclick = eraseAll;
+  const choices = el("div", "confirm-row");
+  choices.append(keep, erase);
+  erasePanel.appendChild(choices);
   forgot.onclick = () => {
-    if (
-      confirm(
-        "This erases everything saved in the app on this device, including your PIN. It can't be undone. Continue?",
-      )
-    ) {
-      eraseAll();
-    }
+    forgot.classList.add("hide");
+    erasePanel.classList.remove("hide");
+    keep.focus();
   };
   links.append(help, text, forgot);
-  body.appendChild(links);
+  body.append(links, erasePanel);
   setTimeout(() => input.focus(), 50);
 }
 

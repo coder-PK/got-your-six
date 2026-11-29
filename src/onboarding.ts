@@ -1,3 +1,4 @@
+import { askToConfirm } from "./askToConfirm.js";
 import { buildSampleState } from "./sampleData.js";
 import { el } from "./dom.js";
 import { defaultState } from "./normalize.js";
@@ -27,12 +28,16 @@ function hasOwnData(): boolean {
   );
 }
 
-export function loadSampleData(): void {
+export async function loadSampleData(): Promise<void> {
   if (
     hasOwnData() &&
-    !confirm(
-      "Replace what's in the app with made-up sample data? Your own medications, tasks and notes on this device will be erased. Export a backup first if you want to keep them.",
-    )
+    !(await askToConfirm({
+      title: "Replace your own data with sample data?",
+      detail:
+        "Your own medications, tasks and notes on this device will be erased. Download a backup in Setup first if you want to keep them.",
+      confirmLabel: "Replace with sample data",
+      cancelLabel: "Keep my data",
+    }))
   ) {
     return;
   }
@@ -44,13 +49,15 @@ export function loadSampleData(): void {
   toast("Sample data loaded. Nothing here is real.");
 }
 
-export function leaveSampleData(): void {
-  if (
-    !confirm(
-      "Remove the sample data and start with an empty app? Anything you added on top of it goes too.",
-    )
-  )
-    return;
+export async function leaveSampleData(): Promise<void> {
+  const yes = await askToConfirm({
+    title: "Clear the sample data?",
+    detail:
+      "The app starts empty, ready for your own. Anything you added on top of the sample data goes too.",
+    confirmLabel: "Clear sample data",
+    cancelLabel: "Keep looking around",
+  });
+  if (!yes) return;
   const next = defaultState();
   keepPreferences(next);
   replaceState(next);

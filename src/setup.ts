@@ -1,3 +1,4 @@
+import { askToConfirm } from "./askToConfirm.js";
 import { createBackup, parseBackup } from "./backup.js";
 import { playChime } from "./celebrate.js";
 import { $, el } from "./dom.js";
@@ -230,7 +231,16 @@ function dataSection(): HTMLElement {
       message.classList.remove("hide");
       return;
     }
-    if (!confirm("Replace everything in the app with what's in this backup?")) return;
+    const yes = await askToConfirm({
+      title: "Replace everything with this backup?",
+      detail: "What's in the app now is replaced by what's in the backup file.",
+      confirmLabel: "Restore backup",
+      cancelLabel: "Keep what I have",
+    });
+    if (!yes) {
+      toast("Nothing was changed.");
+      return;
+    }
     replaceState(result.state);
     applyTheme();
     closeSheet();
@@ -241,13 +251,18 @@ function dataSection(): HTMLElement {
 
   const wipe = el("button", "btn wide danger", "Erase everything");
   wipe.style.marginTop = "14px";
-  wipe.onclick = () => {
-    if (
-      !confirm(
-        "Erase all medications, tasks, notes, contacts, chat history and your PIN on this device? This can't be undone.",
-      )
-    )
+  wipe.onclick = async () => {
+    const yes = await askToConfirm({
+      title: "Erase everything on this device?",
+      detail:
+        "All medications, tasks, notes, contacts, chat history and your PIN are deleted. This can't be undone.",
+      confirmLabel: "Erase everything",
+      cancelLabel: "Keep my data",
+    });
+    if (!yes) {
+      toast("Nothing was erased.");
       return;
+    }
     eraseAll();
   };
   wrap.appendChild(wipe);

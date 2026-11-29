@@ -1,3 +1,4 @@
+import { askToConfirm } from "./askToConfirm.js";
 import { openMedCall } from "./care.js";
 import { celebrate, MESSAGES, pickMessage } from "./celebrate.js";
 import { $, $$, CHECK_ICON, el } from "./dom.js";
@@ -197,10 +198,17 @@ function renderMeds(): void {
     ask.onclick = () => openMedCall(med);
     const remove = el("button", "xbtn", "×");
     remove.setAttribute("aria-label", `Remove ${med.name}`);
-    remove.onclick = () => {
-      if (!confirm(`Remove ${med.name}?`)) return;
+    remove.onclick = async () => {
+      const yes = await askToConfirm({
+        title: `Remove ${med.name}?`,
+        detail:
+          "It comes off your list and stops reminding you. Its history of taken doses goes too.",
+        confirmLabel: "Remove",
+      });
+      if (!yes) return;
       state.meds = state.meds.filter((m) => m.id !== med.id);
       save();
+      toast(`${med.name} removed.`);
     };
     item.append(check, body, chip, ask, remove);
     list.appendChild(item);

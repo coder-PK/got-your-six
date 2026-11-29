@@ -1,4 +1,5 @@
 import { PROVIDER_ROLES } from "../shared/protocol.js";
+import { askToConfirm } from "./askToConfirm.js";
 import { checkContact, type ContactInput } from "./contactCheck.js";
 import { $, el, esc } from "./dom.js";
 import { canDial, openCrisis, openPhoneOnly, telDigits } from "./help.js";
@@ -212,10 +213,16 @@ function renderProviders(): void {
     };
     const remove = el("button", "xbtn", "×");
     remove.setAttribute("aria-label", `Remove ${provider.name}`);
-    remove.onclick = () => {
-      if (!confirm(`Remove ${provider.name}?`)) return;
+    remove.onclick = async () => {
+      const yes = await askToConfirm({
+        title: `Remove ${provider.name}?`,
+        detail: "They come off your care team. Your past calls to them stay in Recent calls.",
+        confirmLabel: "Remove",
+      });
+      if (!yes) return;
       state.providers = state.providers.filter((p) => p.id !== provider.id);
       save();
+      toast(`${provider.name} removed from your care team.`);
     };
     row.append(body, call, remove);
     wrap.appendChild(row);

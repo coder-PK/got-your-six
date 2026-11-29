@@ -9,8 +9,18 @@ export function syncScrollLock(): void {
 }
 
 let returnFocusTo: HTMLElement | null = null;
+/** Told when the current sheet goes away, whether closed or replaced by another sheet. */
+let onSheetGone: (() => void) | null = null;
 
-export function openSheet(build: (sheet: HTMLElement) => void): void {
+function sheetGone(): void {
+  const listener = onSheetGone;
+  onSheetGone = null;
+  listener?.();
+}
+
+export function openSheet(build: (sheet: HTMLElement) => void, onGone?: () => void): void {
+  sheetGone();
+  onSheetGone = onGone ?? null;
   const background = $("#sheetBg");
   const sheet = $("#sheet");
   if (!background.classList.contains("open") && document.activeElement instanceof HTMLElement) {
@@ -40,6 +50,7 @@ export function openSheet(build: (sheet: HTMLElement) => void): void {
 }
 
 export function closeSheet(): void {
+  sheetGone();
   $("#sheetBg").classList.remove("open");
   syncScrollLock();
   returnFocusTo?.focus({ preventScroll: true });
