@@ -24,6 +24,7 @@ Milestone: a classmate opens a link, taps "Try with sample data", and can use al
 - 2026-11-27 — The claude.ai link (https://claude.ai/artifact/JBVgUhkHV7tomtb8SnwhXR) republished with everything up to the late-night dose fix.
 - 2026-11-29 — "Are you sure?" asked inside the app instead of the browser's pop-up (which claude.ai blocks): removing a medication or care team contact, loading or clearing sample data, restoring a backup, erasing everything, and "Forgot your PIN?" on the lock screen. "Keep" is the main button; the action is in red. The student checked Keep and Remove.
 - 2026-11-29 — Ground me reads as the panic button ("Ground me / panic? tap here") and one tap starts the breathing pacer, with "Try something else" for the other exercises. Talk's welcome shows tappable examples of what it can do (add a task, add a medication, break something into steps). Notes can be edited by tapping them. The student checked all three. The claude.ai link was republished with them (version 4).
+- 2026-12-01 — Fixes from the student's first iPhone test, inside the claude.ai link. Call buttons (which claude.ai blocks) show the number large with "Copy number" and "Try calling"; on the app's own website a phone still dials, and a computer still gets the practice call or "use your phone" screen (now with Copy number too). "Add reminders to my phone's calendar" (claude.ai won't save calendar files) lists the reminders with "Copy reminders". Download a backup goes through claude.ai's own save prompt (the page declares the `downloads` capability). Talk opens at the top or on the latest message instead of in empty space below. The student checked all four on their iPhone. The claude.ai link was republished with them (version 5).
 
 ## Built, waiting for the student to try (2026-10-30 to 2026-11-10)
 
@@ -59,7 +60,7 @@ Everything below was built and checked by Claude (62 automated tests, strict typ
 ## Next
 
 1. **A public link for other devices.** The student's group suggested Lumen (2026-11-03). Waiting on the student: what Lumen is, who pays for it, and whether others may use their access. The student declined an Anthropic API key on their own account (see Decisions).
-2. **The claude.ai version:** republished 2026-11-29 (version 4) with everything the student has checked. It's private until shared from the page's Share button.
+2. **The claude.ai version:** republished 2026-12-01 (version 5) with everything the student has checked. It's private until shared from the page's Share button.
 3. Act on the rest of the 2026-10-27 classmate feedback (Shamba and Michael tried it on the student's laptop; see Decisions). Points not yet addressed:
    - ~~Plan felt like it "diverts to a scheduler"~~: addressed 2026-11-27 (sending steps stays on Plan, and a routine arrives on Today as one step-by-step item).
    - ~~Shamba asked for a panic button~~: addressed 2026-11-29 ("Ground me / panic? tap here", one tap starts breathing). Shamba also wanted the colours for symptoms changed (left as they are: nobody knew what Shamba meant, and the student likes the current colours).

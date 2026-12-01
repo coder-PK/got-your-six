@@ -84,7 +84,7 @@ function draw(): void {
     "a",
     "link-btn",
     onComputer
-      ? "Need help right now? Chat with 988 online (works on this computer)"
+      ? "Need help right now? Chat with 988 online (works right here)"
       : "Need help right now? Call 988",
   );
   help.href = onComputer ? "https://988lifeline.org/chat/" : "tel:988";
@@ -95,7 +95,7 @@ function draw(): void {
   const text = el(
     onComputer ? "span" : "a",
     "link-btn",
-    onComputer ? "Or call or text 988 from your phone" : "Text 988",
+    onComputer ? "Or call or text 988 from a phone" : "Text 988",
   );
   if (text instanceof HTMLAnchorElement) text.href = "sms:988";
   const forgot = el("button", "link-btn", "Forgot your PIN? Erase everything and start over");

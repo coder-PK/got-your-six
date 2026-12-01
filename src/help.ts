@@ -1,6 +1,8 @@
 import { el, esc } from "./dom.js";
 import { closeSheet, openSheet } from "./overlay.js";
 import { state } from "./store.js";
+import { toast } from "./toast.js";
+import { insideClaude } from "./viewerClaude.js";
 
 export const VETERANS_TEXT_LINE = "838255";
 
@@ -11,9 +13,36 @@ export function telDigits(phone: string): string {
 const LIFELINE_CHAT = "https://988lifeline.org/chat/";
 const VETERANS_CHAT = "https://www.veteranscrisisline.net/get-help-now/chat/";
 
-/** Phones and tablets are driven by a finger; laptops (touchscreen or not) by a mouse or trackpad. */
+/**
+ * How a call or text button can work here:
+ * - "dial": a phone on the app's own website, where phone links open the Phone app;
+ * - "copy": a phone inside claude.ai, which blocks phone links, so the number is shown to copy;
+ * - "computer": a laptop (touchscreen or not), which can't call at all.
+ * Phones and tablets are driven by a finger; laptops by a mouse or trackpad.
+ */
+export function dialMode(): "dial" | "copy" | "computer" {
+  const finger = window.matchMedia?.("(pointer: coarse)").matches ?? false;
+  if (!finger) return "computer";
+  return insideClaude() ? "copy" : "dial";
+}
+
 export function canDial(): boolean {
-  return window.matchMedia?.("(pointer: coarse)").matches ?? false;
+  return dialMode() === "dial";
+}
+
+/** Copy a number, or select it on screen if this browser won't copy. */
+function copyNumber(number: string, shown: HTMLElement): void {
+  navigator.clipboard.writeText(number).then(
+    () => toast("Number copied. Paste it into your Phone app."),
+    () => {
+      const range = document.createRange();
+      range.selectNodeContents(shown);
+      const selection = window.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+      toast("The number is selected. Copy it from there.");
+    },
+  );
 }
 
 export interface PhoneOnlyOptions {
@@ -47,21 +76,36 @@ export function openPhoneOnly(options: PhoneOnlyOptions): void {
     sheet.appendChild(number);
     if (options.extension)
       sheet.appendChild(el("div", "sub", `then extension ${options.extension}`));
-    sheet.appendChild(
-      el(
-        "p",
-        "sub",
-        options.kind === "call"
+    const mode = dialMode();
+    const why =
+      mode === "copy"
+        ? options.kind === "call"
+          ? `Calls can't start from inside claude.ai. Copy the number and paste it into your Phone app, or try calling below.`
+          : `Texts can't start from inside claude.ai. Copy the number and send it a text from your Messages app.`
+        : options.kind === "call"
           ? `This computer can't make calls. Call ${options.number} from your phone.`
-          : `This computer can't send texts. Text ${options.number} from your phone.`,
-      ),
-    );
+          : `This computer can't send texts. Text ${options.number} from your phone.`;
+    sheet.appendChild(el("p", "sub", why));
+
+    const row = el("div", "confirm-row");
+    const copy = el("button", "btn primary", "Copy number");
+    copy.onclick = () => copyNumber(options.number, number);
+    row.appendChild(copy);
+    if (mode === "copy") {
+      // claude.ai usually blocks this, but some phones let it through.
+      const tryIt = el("a", "btn", options.kind === "call" ? "Try calling" : "Try texting");
+      const digits = telDigits(options.number);
+      const extension = options.extension ? ",," + options.extension.replace(/[^0-9]/g, "") : "";
+      tryIt.href = options.kind === "call" ? `tel:${digits}${extension}` : `sms:${digits}`;
+      row.appendChild(tryIt);
+    }
+    sheet.appendChild(row);
     for (const note of options.notes ?? []) sheet.appendChild(el("p", "sub", note));
     if (options.chat) {
       const calls = el("div", "calls");
       calls.style.marginTop = "14px";
       calls.appendChild(
-        callLink(options.chat.href, options.chat.label, "Works on this computer", "Chat", true),
+        callLink(options.chat.href, options.chat.label, "Works right here", "Chat", true),
       );
       sheet.appendChild(calls);
     }

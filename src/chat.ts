@@ -283,9 +283,17 @@ const FAILURE_NOTES: Record<FailureCode, string> = {
 
 /* ---------- the Talk tab ---------- */
 
+/**
+ * Bring the latest message into view. Scrolling the whole page to its bottom overshot inside
+ * the Claude iPhone app, where the page can be taller than the screen, and showed empty space.
+ */
 function scrollThread(): void {
   if (currentView() !== "talk") return;
-  window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+  const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+  $("#thread").lastElementChild?.scrollIntoView({
+    block: "nearest",
+    behavior: reduced ? "auto" : "smooth",
+  });
 }
 
 function addMessage(role: "user" | "assistant", text: string, actions: string[] = []): HTMLElement {
@@ -462,6 +470,7 @@ export function initChat(): void {
   });
   onViewShown("talk", () => {
     setChatFoot();
-    setTimeout(scrollThread, 30);
+    // With only the welcome there's nothing to scroll to; the tab opens at the top.
+    if (state.chat.length) setTimeout(scrollThread, 30);
   });
 }

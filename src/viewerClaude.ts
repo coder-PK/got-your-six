@@ -42,6 +42,29 @@ interface ClaudeHost {
   use(name: "sample"): Promise<ViewerSample | null>;
 }
 
+/** True when the app runs as a claude.ai artifact, which blocks downloads and phone links. */
+export function insideClaude(): boolean {
+  const host = (window as unknown as { claude?: { use?: unknown } }).claude;
+  return typeof host?.use === "function";
+}
+
+/** claude.ai's own save prompt, the only way a page there can hand over a file. */
+export interface ViewerDownloads {
+  save(request: { filename: string; data: string }): Promise<{ status: string }>;
+}
+
+/** The save prompt, or null when it isn't available here. */
+export async function viewerDownloads(): Promise<ViewerDownloads | null> {
+  const host = (window as unknown as { claude?: { use?: (name: string) => Promise<unknown> } })
+    .claude;
+  if (typeof host?.use !== "function") return null;
+  try {
+    return (await host.use("downloads")) as ViewerDownloads | null;
+  } catch {
+    return null;
+  }
+}
+
 let samplePromise: Promise<ViewerSample | null> | null = null;
 
 /** The visitor's Claude, or null when the app isn't running inside claude.ai. Asked once per load. */

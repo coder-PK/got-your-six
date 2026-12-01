@@ -577,7 +577,6 @@ header {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  min-height: 40vh;
 }
 .msg {
   max-width: 88%;
@@ -1918,4 +1917,9 @@ summary:active,
   font-family: "Newsreader", Georgia, serif;
   font-weight: 400;
   font-size: 16.5px;
+}
+/* A link that looks like a button, such as "Try calling". */
+a.btn {
+  text-decoration: none;
+  text-align: center;
 }

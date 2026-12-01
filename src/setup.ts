@@ -1,5 +1,6 @@
 import { askToConfirm } from "./askToConfirm.js";
 import { createBackup, parseBackup } from "./backup.js";
+import { insideClaude, viewerDownloads } from "./viewerClaude.js";
 import { playChime } from "./celebrate.js";
 import { $, el } from "./dom.js";
 import { isValidPin, hasPin, removePin, setPin } from "./lock.js";
@@ -207,12 +208,28 @@ function dataSection(): HTMLElement {
   const row = el("div", "row");
   row.style.marginTop = "10px";
   const exportButton = el("button", "btn small", "Download a backup");
-  exportButton.onclick = () => {
+  exportButton.onclick = async () => {
     const file = createBackup(state);
-    download(file.filename, file.text, "application/json");
-    toast(
-      "Backup saved. It holds your health details in plain text, so keep it somewhere private.",
-    );
+    const saved =
+      "Backup saved. It holds your health details in plain text, so keep it somewhere private.";
+    if (!insideClaude()) {
+      download(file.filename, file.text, "application/json");
+      toast(saved);
+      return;
+    }
+    // claude.ai blocks ordinary downloads; files go through its own save prompt instead.
+    const downloads = await viewerDownloads();
+    if (!downloads) {
+      toast("This view can't save files. Try the app on its own website.");
+      return;
+    }
+    try {
+      await downloads.save({ filename: file.filename, data: file.text });
+      toast(saved);
+    } catch (error) {
+      const code = (error as { code?: string }).code;
+      toast(code === "declined" ? "Backup not saved." : "The backup couldn't be saved here.");
+    }
   };
   const importInput = el("input");
   importInput.type = "file";

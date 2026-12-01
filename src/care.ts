@@ -2,7 +2,7 @@ import { PROVIDER_ROLES } from "../shared/protocol.js";
 import { askToConfirm } from "./askToConfirm.js";
 import { checkContact, type ContactInput } from "./contactCheck.js";
 import { $, el, esc } from "./dom.js";
-import { canDial, openCrisis, openPhoneOnly, telDigits } from "./help.js";
+import { canDial, dialMode, openCrisis, openPhoneOnly, telDigits } from "./help.js";
 import { closeSheet, openSheet, syncScrollLock } from "./overlay.js";
 import { save, state, subscribe, uid } from "./store.js";
 import { fmtTime, todayKey } from "./time.js";
@@ -206,10 +206,18 @@ function renderProviders(): void {
     call.href = telHref(provider);
     call.setAttribute("aria-label", `Call ${provider.name}`);
     call.onclick = (event) => {
-      if (canDial()) return;
-      // A computer can't dial, so open the same practice call as the call screen's big button.
+      const mode = dialMode();
+      if (mode === "dial") return;
       event.preventDefault();
-      startPracticeCall(provider);
+      // Inside claude.ai on a phone, show the number to copy; on a computer, a practice call.
+      if (mode === "copy") {
+        openPhoneOnly({
+          kind: "call",
+          number: provider.phone,
+          extension: provider.ext,
+          who: provider.name,
+        });
+      } else startPracticeCall(provider);
     };
     const remove = el("button", "xbtn", "×");
     remove.setAttribute("aria-label", `Remove ${provider.name}`);
@@ -751,9 +759,20 @@ function drawCall(): void {
   const dial = el("a", "big-call");
   dial.href = telHref(provider);
   dial.innerHTML = `<span>Call ${esc(provider.phone)}${provider.ext ? `<small>then ${esc(provider.ext)}</small>` : ""}</span>`;
-  const isTouch = canDial();
-  if (isTouch) dial.onclick = () => setTimeout(drawAfter, 1200);
-  else {
+  const mode = dialMode();
+  if (mode === "dial") dial.onclick = () => setTimeout(drawAfter, 1200);
+  else if (mode === "copy") {
+    // Inside claude.ai on a phone: show the number to copy, then the after-call notes are a tap away.
+    dial.onclick = (event) => {
+      event.preventDefault();
+      openPhoneOnly({
+        kind: "call",
+        number: provider.phone,
+        extension: provider.ext,
+        who: provider.name,
+      });
+    };
+  } else {
     // A computer can't dial, so the button opens a practice call instead of doing nothing.
     dial.onclick = (event) => {
       event.preventDefault();
@@ -766,7 +785,7 @@ function drawCall(): void {
   bar.appendChild(logIt);
   b.appendChild(bar);
 
-  if (!isTouch) {
+  if (mode === "computer") {
     b.appendChild(
       el(
         "p",
