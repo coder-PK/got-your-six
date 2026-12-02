@@ -1,0 +1,217 @@
+// @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { looksLikeApiKey, type DesktopBridge, type TalkSetup } from "../shared/desktop.js";
+import { initCare } from "./care.js";
+import { initChat } from "./chat.js";
+import { initNav, show } from "./nav.js";
+import { initSheets } from "./overlay.js";
+import { openSetup } from "./setup.js";
+import { state } from "./store.js";
+
+const page = readFileSync("index.html", "utf8");
+const body = /<body>([\s\S]*)<\/body>/.exec(page)?.[1] ?? "";
+const GOOD_KEY = `sk-ant-api03-${"a1B2_c3-".repeat(6)}`;
+
+const talk = () => document.querySelector("#view-talk")?.textContent ?? "";
+const composerHidden = () =>
+  document.querySelector("#view-talk .composer")?.classList.contains("hide") ?? false;
+const button = (scope: string, label: string) =>
+  Array.from(document.querySelectorAll<HTMLButtonElement>(`${scope} button`)).find((b) =>
+    b.textContent?.includes(label),
+  );
+
+/** A stand-in for the Windows app's bridge (electron/preload.ts). */
+function pretendDesktop(saved: TalkSetup) {
+  const bridge = {
+    talkSetup: vi.fn(async () => saved),
+    saveApiKey: vi.fn<DesktopBridge["saveApiKey"]>(async () => ({ ok: true })),
+    useClaudeAi: vi.fn(async () => {}),
+    forgetTalkSetup: vi.fn(async () => {}),
+    openClaudeAi: vi.fn(async () => {}),
+    chat: vi.fn<DesktopBridge["chat"]>(async () => ({
+      status: 200,
+      body: {
+        content: [{ type: "text", text: "One small step at a time." }],
+        stopReason: "end_turn",
+      },
+    })),
+  };
+  vi.stubGlobal("desktopApp", bridge);
+  return bridge;
+}
+
+function startApp({ touchscreen = false } = {}): void {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query.includes("coarse") ? touchscreen : false,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+  Element.prototype.scrollIntoView = () => {};
+  document.body.innerHTML = body.replace(/<script[\s\S]*?<\/script>/g, "");
+  state.providers = [
+    { id: "p1", name: "Dr. Rivera", role: "Prescriber", phone: "217-555-0142", ext: "", note: "" },
+  ];
+  state.chat = [];
+  state.settings.hideGettingStarted = true;
+  initSheets();
+  initNav();
+  initCare();
+  initChat();
+  show("talk");
+}
+
+/** Let the app finish asking the desktop side what's saved. */
+async function settle(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+function typeKey(key: string): void {
+  const input = document.querySelector<HTMLInputElement>("#view-talk input[type=password]")!;
+  input.value = key;
+  input.dispatchEvent(new Event("input"));
+  button("#view-talk", "Save key")!.click();
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("telling an API key apart from other text", () => {
+  it("accepts an Anthropic key, even with spaces around it from copying", () => {
+    expect(looksLikeApiKey(GOOD_KEY)).toBe(true);
+    expect(looksLikeApiKey(`  ${GOOD_KEY}\n`)).toBe(true);
+  });
+
+  it("rejects things that aren't keys", () => {
+    expect(looksLikeApiKey("hello")).toBe(false);
+    expect(looksLikeApiKey("sk-ant-short")).toBe(false);
+    expect(looksLikeApiKey(`sk-ant-api03 ${"a".repeat(40)}`)).toBe(false);
+    expect(looksLikeApiKey(`sk-proj-${"a".repeat(40)}`)).toBe(false);
+  });
+});
+
+describe("Talk in the Windows app with nothing set up", () => {
+  it("asks for an API key, offers the claude.ai way, and hides the message box", async () => {
+    pretendDesktop({ hasKey: false, usesClaudeAi: false });
+    startApp();
+    await vi.waitFor(() => expect(talk()).toContain("Set up Talk"));
+    expect(button("#view-talk", "I don't have an API key")).toBeDefined();
+    expect(composerHidden()).toBe(true);
+  });
+
+  it("points out a mistyped key without sending it anywhere", async () => {
+    const bridge = pretendDesktop({ hasKey: false, usesClaudeAi: false });
+    startApp();
+    await vi.waitFor(() => expect(talk()).toContain("Set up Talk"));
+    typeKey("my password");
+    expect(talk()).toContain("doesn't look like an Anthropic API key");
+    expect(bridge.saveApiKey).not.toHaveBeenCalled();
+  });
+
+  it("saves a good key, then shows the normal Talk with the message box", async () => {
+    const bridge = pretendDesktop({ hasKey: false, usesClaudeAi: false });
+    startApp();
+    await vi.waitFor(() => expect(talk()).toContain("Set up Talk"));
+    typeKey(` ${GOOD_KEY} `);
+    await vi.waitFor(() => expect(talk()).toContain("Tap one to try it"));
+    expect(bridge.saveApiKey).toHaveBeenCalledWith(GOOD_KEY);
+    expect(composerHidden()).toBe(false);
+  });
+
+  it("says so when Anthropic turns the key down", async () => {
+    const bridge = pretendDesktop({ hasKey: false, usesClaudeAi: false });
+    bridge.saveApiKey.mockResolvedValue({ ok: false, problem: "rejected" });
+    startApp();
+    await vi.waitFor(() => expect(talk()).toContain("Set up Talk"));
+    typeKey(GOOD_KEY);
+    await vi.waitFor(() => expect(talk()).toContain("Anthropic didn't accept that key"));
+    expect(composerHidden()).toBe(true);
+  });
+
+  it('"I don\'t have an API key" opens claude.ai and remembers the choice', async () => {
+    const bridge = pretendDesktop({ hasKey: false, usesClaudeAi: false });
+    startApp();
+    await vi.waitFor(() => expect(talk()).toContain("Set up Talk"));
+    button("#view-talk", "I don't have an API key")!.click();
+    await vi.waitFor(() => expect(talk()).toContain("Talk opens on claude.ai"));
+    expect(bridge.useClaudeAi).toHaveBeenCalled();
+    expect(bridge.openClaudeAi).toHaveBeenCalledTimes(1);
+
+    button("#view-talk", "Open Talk on claude.ai")!.click();
+    expect(bridge.openClaudeAi).toHaveBeenCalledTimes(2);
+
+    button("#view-talk", "I have an API key now")!.click();
+    await vi.waitFor(() => expect(talk()).toContain("Set up Talk"));
+    expect(bridge.forgetTalkSetup).toHaveBeenCalled();
+  });
+
+  it("opens straight to the claude.ai card next time", async () => {
+    pretendDesktop({ hasKey: false, usesClaudeAi: true });
+    startApp();
+    await vi.waitFor(() => expect(talk()).toContain("Talk opens on claude.ai"));
+    expect(composerHidden()).toBe(true);
+  });
+});
+
+describe("Talk in the Windows app with a key saved", () => {
+  it("sends the message through the app, not the website's server", async () => {
+    const bridge = pretendDesktop({ hasKey: true, usesClaudeAi: false });
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    startApp();
+    await settle();
+    expect(composerHidden()).toBe(false);
+    document.querySelector<HTMLTextAreaElement>("#chatBox")!.value = "I can't get started today";
+    document.querySelector<HTMLButtonElement>("#sendBtn")!.click();
+    await vi.waitFor(() => expect(talk()).toContain("One small step at a time."));
+    expect(bridge.chat.mock.calls[0]?.[0].messages.at(-1)).toEqual({
+      role: "user",
+      content: "I can't get started today",
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("explains what to do when the saved key stops working", async () => {
+    const bridge = pretendDesktop({ hasKey: true, usesClaudeAi: false });
+    bridge.chat.mockResolvedValue({ status: 503, body: { error: "not_configured" } });
+    startApp();
+    await settle();
+    expect(composerHidden()).toBe(false);
+    document.querySelector<HTMLTextAreaElement>("#chatBox")!.value = "hello";
+    document.querySelector<HTMLButtonElement>("#sendBtn")!.click();
+    await vi.waitFor(() => expect(talk()).toContain("Anthropic didn't accept your API key"));
+  });
+
+  it("Setup can remove the key", async () => {
+    const bridge = pretendDesktop({ hasKey: true, usesClaudeAi: false });
+    startApp();
+    await settle();
+    expect(composerHidden()).toBe(false);
+    openSetup();
+    button("#sheet", "Remove my API key")!.click();
+    await vi.waitFor(() => expect(button("#sheet", "Set up Talk")).toBeDefined());
+    expect(bridge.forgetTalkSetup).toHaveBeenCalled();
+    expect(composerHidden()).toBe(true);
+  });
+});
+
+describe("the rest of the Windows app", () => {
+  it("a touchscreen PC still gets the practice call, since it can't make calls", () => {
+    pretendDesktop({ hasKey: false, usesClaudeAi: false });
+    startApp({ touchscreen: true });
+    show("care");
+    const link = document.querySelector<HTMLAnchorElement>("#provList a.callnow")!;
+    const click = new MouseEvent("click", { bubbles: true, cancelable: true });
+    link.dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(true);
+    expect(document.querySelector("#call")?.textContent).toContain("Practice call");
+  });
+});
+
+describe("Talk on the website is unchanged", () => {
+  it("shows the welcome and the message box, with no API key form", () => {
+    startApp();
+    expect(talk()).toContain("Tap one to try it");
+    expect(talk()).not.toContain("Set up Talk");
+    expect(composerHidden()).toBe(false);
+  });
+});

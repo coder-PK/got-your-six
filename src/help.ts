@@ -1,3 +1,4 @@
+import { desktopApp } from "./desktop.js";
 import { el, esc } from "./dom.js";
 import { closeSheet, openSheet } from "./overlay.js";
 import { state } from "./store.js";
@@ -18,9 +19,11 @@ const VETERANS_CHAT = "https://www.veteranscrisisline.net/get-help-now/chat/";
  * - "dial": a phone on the app's own website, where phone links open the Phone app;
  * - "copy": a phone inside claude.ai, which blocks phone links, so the number is shown to copy;
  * - "computer": a laptop (touchscreen or not), which can't call at all.
- * Phones and tablets are driven by a finger; laptops by a mouse or trackpad.
+ * Phones and tablets are driven by a finger; laptops by a mouse or trackpad. The Windows app
+ * is always on a computer, even a touchscreen one.
  */
 export function dialMode(): "dial" | "copy" | "computer" {
+  if (desktopApp()) return "computer";
   const finger = window.matchMedia?.("(pointer: coarse)").matches ?? false;
   if (!finger) return "computer";
   return insideClaude() ? "copy" : "dial";

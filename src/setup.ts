@@ -12,6 +12,7 @@ import { downloadMedicationCalendar, enableNotifications } from "./reminders.js"
 import { Signals } from "./signals.js";
 import { refreshSignalsUi } from "./signalsUi.js";
 import { eraseAll, replaceState, save, state } from "./store.js";
+import { talkSetupSection } from "./talkSetup.js";
 import { applyTheme } from "./theme.js";
 import { toast } from "./toast.js";
 import type { ThemeSetting } from "./types.js";
@@ -432,6 +433,9 @@ export function openSetup(): void {
       ),
     );
     sheet.appendChild(watch);
+
+    const talk = talkSetupSection();
+    if (talk) sheet.appendChild(talk);
 
     const reminders = section("Medication reminders");
     reminders.appendChild(

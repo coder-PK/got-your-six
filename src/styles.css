@@ -1088,6 +1088,16 @@ label.sw .d {
   font-size: 14px;
 }
 
+/* Talk in the Windows app, before an API key is saved */
+.talk-setup .field {
+  margin-top: 12px;
+}
+.talk-setup .link-btn {
+  display: block;
+  margin-left: auto;
+  margin-right: auto;
+}
+
 /* ---------- care ---------- */
 .ladder {
   border: 1px solid var(--line);

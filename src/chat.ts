@@ -10,6 +10,7 @@ import { CRISIS_NOTE, RULES, TOOLS } from "../server/prompt.js";
 import { buildHistory } from "./chatHistory.js";
 import { runTool } from "./chatTools.js";
 import { scanText } from "./crisis.js";
+import { desktopApp } from "./desktop.js";
 import { $, el } from "./dom.js";
 import { openCrisis } from "./help.js";
 import { currentView, onViewShown } from "./nav.js";
@@ -18,6 +19,7 @@ import { Signals } from "./signals.js";
 import { fmtTime } from "./time.js";
 import { isDoseTaken } from "./medStatus.js";
 import { save, state } from "./store.js";
+import { loadTalkSetup, onTalkSetupChange, renderTalkSetup, talkReady } from "./talkSetup.js";
 import {
   viewerSample,
   type ViewerSample,
@@ -98,7 +100,22 @@ export function buildContext(now: Date = new Date()): string {
 
 /* ---------- talking to the server ---------- */
 
+/** In the Windows app the desktop side sends the request, adding the person's own API key. */
+async function postChatFromDesktop(body: ChatRequestBody): Promise<ChatResponseBody> {
+  const desktop = desktopApp();
+  if (!desktop) throw new ChatFailure("not_configured");
+  if (!navigator.onLine) throw new ChatFailure("offline");
+  const reply = await desktop.chat(body).catch(() => {
+    throw new ChatFailure("upstream");
+  });
+  if (reply.status !== 200) {
+    throw new ChatFailure((reply.body as Partial<ChatErrorBody>).error ?? "upstream");
+  }
+  return reply.body as ChatResponseBody;
+}
+
 async function postChat(body: ChatRequestBody): Promise<ChatResponseBody> {
+  if (desktopApp()) return postChatFromDesktop(body);
   let response: Response;
   try {
     response = await fetch("/api/chat", {
@@ -281,6 +298,14 @@ const FAILURE_NOTES: Record<FailureCode, string> = {
     "I can't answer that one. If things are hard right now, the Ground me button is at the bottom.",
 };
 
+/** In the Windows app, "not configured" means Anthropic stopped accepting the saved key. */
+const DESKTOP_KEY_FAILED =
+  "Anthropic didn't accept your API key. You can change it in Setup, under Talk on this computer, or use Talk on claude.ai instead. Everything else in the app still works.";
+
+function failureNote(code: FailureCode): string {
+  return code === "not_configured" && desktopApp() ? DESKTOP_KEY_FAILED : FAILURE_NOTES[code];
+}
+
 /* ---------- the Talk tab ---------- */
 
 /**
@@ -308,6 +333,14 @@ function addMessage(role: "user" | "assistant", text: string, actions: string[] 
 function renderChatHistory(): void {
   const thread = $("#thread");
   thread.innerHTML = "";
+  // In the Windows app, Talk asks for an API key (or offers claude.ai) before it can reply.
+  const ready = talkReady();
+  document.querySelector("#view-talk .composer")?.classList.toggle("hide", !ready);
+  document.querySelector("#chatFoot")?.classList.toggle("hide", !ready);
+  if (!ready) {
+    renderTalkSetup(thread);
+    return;
+  }
   if (!state.chat.length) {
     const intro = el("div", "msg six");
     intro.textContent =
@@ -341,7 +374,9 @@ function renderChatHistory(): void {
 function setChatFoot(): void {
   const route = viewerClaude
     ? "What you type here is sent to Claude, an AI made by Anthropic, using your own Claude account, to write a reply. It isn't sent to whoever made this app. "
-    : "What you type here is sent to Claude, an AI made by Anthropic, through this app's server to write a reply. This app's server doesn't store it. ";
+    : desktopApp()
+      ? "What you type here is sent to Claude, an AI made by Anthropic, using your own API key, to write a reply. It isn't sent to whoever made this app. "
+      : "What you type here is sent to Claude, an AI made by Anthropic, through this app's server to write a reply. This app's server doesn't store it. ";
   $("#chatFoot").textContent =
     route +
     (state.settings.shareWithChat
@@ -435,7 +470,7 @@ async function sendChat(): Promise<void> {
     const fallback = pointer ? `${pointer}\n\n` : "";
     bubble.classList.remove("typing");
     bubble.classList.add("failed");
-    bubble.textContent = fallback + FAILURE_NOTES[code];
+    bubble.textContent = fallback + failureNote(code);
     // The note is for right now, so it isn't saved to the chat and is gone on the next launch.
     // The log gets only the failure code, never what the person wrote.
     logProblem("Talk", `Talk couldn't reply: ${code}`);
@@ -468,6 +503,8 @@ export function initChat(): void {
     viewerClaude = sample;
     setChatFoot();
   });
+  onTalkSetupChange(renderChatHistory);
+  void loadTalkSetup();
   onViewShown("talk", () => {
     setChatFoot();
     // With only the welcome there's nothing to scroll to; the tab opens at the top.

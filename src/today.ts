@@ -17,6 +17,7 @@ import { toast } from "./toast.js";
 import type { Medication, RoutineStep, Task } from "./types.js";
 import { removeWithUndo } from "./undo.js";
 import { viewerSample } from "./viewerClaude.js";
+import { desktopApp } from "./desktop.js";
 
 let checkinSkipped = false;
 /** True once claude.ai has offered the visitor's own Claude, so Talk can actually reply. */
@@ -712,7 +713,8 @@ export function initToday(): void {
   subscribe(renderToday);
   renderToday();
   void viewerSample().then((sample) => {
-    talkWorks = sample !== null;
+    // In the Windows app Talk walks people through setting it up, so it's always worth suggesting.
+    talkWorks = sample !== null || desktopApp() !== null;
     if (talkWorks) renderToday();
   });
 }

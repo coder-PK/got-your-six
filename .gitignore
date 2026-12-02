@@ -16,3 +16,6 @@ xcuserdata/
 DerivedData/
 __pycache__/
 .venv/
+
+# Windows installer output
+release/

@@ -37,6 +37,23 @@ npm run typecheck # TypeScript, strict
 npm run build     # typecheck + production build into dist/
 ```
 
+## Windows app
+
+The same app, wrapped with [Electron](https://www.electronjs.org) into a program you install. Run these on Windows:
+
+```bash
+npm run desktop       # build it and open it in a window, to try changes
+npm run dist:desktop  # build the installer: release/Got Your Six Setup <version>.exe
+```
+
+The installer is not signed, so the first time someone runs it Windows shows "Windows protected your PC". Click **More info**, then **Run anyway**. It installs for that Windows user only, adds Got Your Six to the Start menu and desktop, and opens it.
+
+- **Data** stays on that computer, separate from the website and the claude.ai version. Setup's backup and restore move it between them.
+- **Talk** uses the person's own Anthropic API key, entered in the Talk tab. The key is checked with Anthropic, stored encrypted with Windows' own protection (Electron's `safeStorage`), and never handed to the page. Anyone without a key can choose "I don't have an API key", and Talk then opens the claude.ai version in their browser.
+- **Calls** behave as on any computer: a practice call, or the number to call from a phone.
+
+Never commit the `release/` folder (git ignores it). Share the installer from the repository's Releases page or a file link instead.
+
 ## Deploy (Vercel)
 
 The app is static files plus one serverless function (`api/chat.ts`).
@@ -53,7 +70,8 @@ The app is static files plus one serverless function (`api/chat.ts`).
 | `src/`       | The app (TypeScript, no framework). `store.ts` holds the one copy of state; views redraw after `save()`. |
 | `server/`    | The chat function's logic: request checks, rate limit, the call to Claude (official SDK).                 |
 | `api/`       | The thin Vercel entry point for `/api/chat`.                                                              |
-| `shared/`    | Types shared by the browser and the server.                                                               |
+| `shared/`    | Types shared by the browser, the server and the Windows app.                                              |
+| `electron/`  | The Windows app: the window, the encrypted API key, and the bridge the page uses (`preload.ts`).           |
 | `public/`    | Web app manifest, service worker (offline), icons. `scripts/make-icons.mjs` redraws the icons.            |
 
 Medication reminders: while the app is open it shows a "Due now" card and (if allowed) a notification. For alerts when it's closed, Setup and the Medication card can download a `.ics` calendar file with one daily alarm per time. True push notifications while the app is closed would need a server that schedules them and are not built yet.

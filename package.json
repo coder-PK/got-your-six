@@ -3,6 +3,8 @@
   "private": true,
   "version": "0.1.0",
   "description": "A daily-life companion for people with PTSD: medication reminders, step-by-step plans, grounding, and a path to a real clinician.",
+  "author": "Got Your Six",
+  "main": "dist/desktop/main.js",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,10 +13,14 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "desktop": "tsc --noEmit && node scripts/build-desktop.mjs && electron .",
+    "dist:desktop": "tsc --noEmit && node scripts/build-desktop.mjs && electron-builder --win"
   },
   "devDependencies": {
     "@types/node": "^26.6.4",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
     "jsdom": "^30.1.2",
     "prettier": "^3.9.9",
     "typescript": "^7.0.2",
@@ -25,5 +31,29 @@
     "@anthropic-ai/sdk": "^0.131.0",
     "@fontsource/newsreader": "^5.3.0",
     "@fontsource/public-sans": "^5.3.0"
+  },
+  "build": {
+    "appId": "edu.illinois.gotyoursix",
+    "productName": "Got Your Six",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/desktop/**/*",
+      "package.json",
+      "!node_modules/**/*"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "public/icon-512.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Got Your Six",
+      "runAfterFinish": true
+    }
   }
 }
