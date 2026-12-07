@@ -36,6 +36,8 @@ export interface DesktopBridge {
   /** Opens the claude.ai version in the person's web browser. */
   openClaudeAi(): Promise<void>;
   chat(body: ChatRequestBody): Promise<ChatReply>;
+  /** Brings the window back from the tray, for a clicked medication reminder. */
+  showWindow(): Promise<void>;
 }
 
 /** The name the bridge has on `window`. */

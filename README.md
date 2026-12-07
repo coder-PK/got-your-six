@@ -51,6 +51,7 @@ The installer is not signed, so the first time someone runs it Windows shows "Wi
 - **Data** stays on that computer, separate from the website and the claude.ai version. Setup's backup and restore move it between them.
 - **Talk** uses the person's own Anthropic API key, entered in the Talk tab. The key is checked with Anthropic, stored encrypted with Windows' own protection (Electron's `safeStorage`), and never handed to the page. Anyone without a key can choose "I don't have an API key", and Talk then opens the claude.ai version in their browser.
 - **Calls** behave as on any computer: a practice call, or the number to call from a phone.
+- **Reminders** keep coming after the window is closed: closing it hides it, and the app keeps running with an icon by the clock (the system tray). Click the icon to open it again; right-click it and choose Quit to stop it, which also stops reminders. Medication notifications are on by default on a new install.
 
 Never commit the `release/` folder (git ignores it). Share the installer from the repository's Releases page or a file link instead.
 
@@ -74,4 +75,8 @@ The app is static files plus one serverless function (`api/chat.ts`).
 | `electron/`  | The Windows app: the window, the encrypted API key, and the bridge the page uses (`preload.ts`).           |
 | `public/`    | Web app manifest, service worker (offline), icons. `scripts/make-icons.mjs` redraws the icons.            |
 
-Medication reminders: while the app is open it shows a "Due now" card and (if allowed) a notification. For alerts when it's closed, Setup and the Medication card can download a `.ics` calendar file with one daily alarm per time. True push notifications while the app is closed would need a server that schedules them and are not built yet.
+Medication reminders: while the app is open it shows a "Due now" card and (if allowed) a notification. For alerts when it's closed, Setup and the Medication card can download a `.ics` calendar file with one daily alarm per time. The Windows app keeps reminding from the tray after its window is closed. On the web, true push notifications while the app is closed would need a server that schedules them and are not built yet.
+
+## License
+
+Got Your Six is under the MIT license (see `LICENSE`): anyone may use, change and share it, as long as they keep the copyright notice. The parts that came from elsewhere keep their own terms: the Newsreader and Public Sans fonts are under the SIL Open Font License 1.1, and the libraries in `package.json` under their own (MIT and Apache 2.0).

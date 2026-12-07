@@ -2,7 +2,17 @@
 // person's own Anthropic API key. The key is checked with Anthropic, stored encrypted with
 // Windows' own protection (safeStorage), and only ever used here, never handed to the page.
 import Anthropic from "@anthropic-ai/sdk";
-import { app, BrowserWindow, ipcMain, safeStorage, shell } from "electron";
+import {
+  app,
+  BrowserWindow,
+  ipcMain,
+  Menu,
+  nativeImage,
+  Notification as SystemNotification,
+  safeStorage,
+  shell,
+  Tray,
+} from "electron";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { handleChat } from "../server/chat.js";
@@ -85,9 +95,48 @@ ipcMain.handle("talk:chat", async (_event, body: unknown) =>
 
 /* ---------- the window ---------- */
 
+/** Set once the person really means to quit (the tray's Quit, or Windows shutting down). */
+let quitting = false;
+/** Kept in a variable so Windows doesn't drop the tray icon. */
+let tray: Tray | null = null;
+let trayNotice: SystemNotification | null = null;
+
 /** Web links open in the person's browser; the app window only ever shows the app. */
 function openOutside(url: string): void {
   if (url.startsWith("https://")) void shell.openExternal(url);
+}
+
+function showMainWindow(): void {
+  const [window] = BrowserWindow.getAllWindows();
+  if (!window) {
+    createWindow();
+    return;
+  }
+  if (window.isMinimized()) window.restore();
+  window.show();
+  window.focus();
+}
+
+/** The first time the window is closed, say where the app went and how to quit for real. */
+async function explainTrayOnce(): Promise<void> {
+  const shownFile = join(app.getPath("userData"), "tray-explained");
+  try {
+    await readFile(shownFile);
+    return;
+  } catch {
+    // Not explained yet.
+  }
+  await writeFile(shownFile, "");
+  if (!SystemNotification.isSupported()) return;
+  // Held onto, because Electron can drop a notification that nothing refers to before Windows
+  // shows it. Sent a moment after the window hides, rather than in the same instant.
+  trayNotice = new SystemNotification({
+    title: "Got Your Six is still running",
+    body: "So medication reminders can still reach you. Its icon is by the clock (click ^ there if you don't see it): click the icon to open, or right-click it to quit.",
+  });
+  trayNotice.on("click", showMainWindow);
+  const notice = trayNotice;
+  setTimeout(() => notice.show(), 1000);
 }
 
 function createWindow(): BrowserWindow {
@@ -105,9 +154,22 @@ function createWindow(): BrowserWindow {
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
+      // Reminders are checked by the page every 30 seconds, including while it's hidden in the tray.
+      backgroundThrottling: false,
     },
   });
   window.once("ready-to-show", () => window.show());
+  // Closing the window hides it in the tray, so reminders keep coming. Quit is in the tray menu.
+  window.on("close", (event) => {
+    if (quitting) return;
+    event.preventDefault();
+    window.hide();
+    void explainTrayOnce();
+  });
+  // Never hold up Windows shutting down or restarting.
+  window.on("session-end", () => {
+    quitting = true;
+  });
   window.webContents.setWindowOpenHandler(({ url }) => {
     openOutside(url);
     return { action: "deny" };
@@ -121,23 +183,46 @@ function createWindow(): BrowserWindow {
   return window;
 }
 
+function createTray(): void {
+  const icon = nativeImage
+    .createFromPath(join(here, "app", "icon-192.png"))
+    .resize({ width: 16, height: 16 });
+  tray = new Tray(icon);
+  tray.setToolTip("Got Your Six (running, so reminders can reach you)");
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: "Open Got Your Six", click: showMainWindow },
+      { type: "separator" },
+      {
+        label: "Quit (medication reminders stop)",
+        click: () => {
+          quitting = true;
+          app.quit();
+        },
+      },
+    ]),
+  );
+  tray.on("click", showMainWindow);
+}
+
+ipcMain.handle("window:show", () => showMainWindow());
+
 // One copy at a time, so two windows never write over each other's data.
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  // Lets Windows show medication notifications under the app's own name.
-  app.setAppUserModelId("edu.illinois.gotyoursix");
-  app.on("second-instance", () => {
-    const [window] = BrowserWindow.getAllWindows();
-    if (!window) return;
-    if (window.isMinimized()) window.restore();
-    window.focus();
+  // Lets Windows show medication notifications under the app's own name. A copy run from the
+  // project folder (npm run desktop) gets its own ID: when it shows a notification, Windows adds
+  // an "Electron" Start menu entry for that ID, and sharing the installed app's ID would send the
+  // installed app's notifications, and clicks on them, to bare Electron instead.
+  app.setAppUserModelId(app.isPackaged ? "edu.illinois.gotyoursix" : "edu.illinois.gotyoursix.dev");
+  // Opening it again (Start menu, desktop shortcut) brings back the hidden window.
+  app.on("second-instance", showMainWindow);
+  app.on("before-quit", () => {
+    quitting = true;
   });
   void app.whenReady().then(() => {
     createWindow();
-    app.on("activate", () => {
-      if (BrowserWindow.getAllWindows().length === 0) createWindow();
-    });
+    createTray();
   });
-  app.on("window-all-closed", () => app.quit());
 }

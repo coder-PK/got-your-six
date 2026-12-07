@@ -51,7 +51,8 @@ Keep entries short and dated. Do not invent progress or reasons the student did 
 <!-- Update this section after discussing with the student. It persists across sessions. -->
 
 - **Collaboration style:** Conversational. Claude does most of the coding; the student guides direction and reviews results.
-- **Standing corrections:** (none yet)
+- **Standing corrections:**
+  - Ask Prakhar in chat before installing any package from the internet (`npm install`, `npx` of a new package, anything else), naming the package and why. Some packages that look safe are not. (2026-12-06)
 
 ## Working Together
 

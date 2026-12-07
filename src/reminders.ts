@@ -6,6 +6,8 @@ import { toast } from "./toast.js";
 import { el } from "./dom.js";
 import { openSheet } from "./overlay.js";
 import { insideClaude } from "./viewerClaude.js";
+import { desktopApp } from "./desktop.js";
+import { show } from "./nav.js";
 
 /**
  * claude.ai won't save calendar files, so list the reminders to add by hand, with a copy button.
@@ -74,19 +76,41 @@ export function downloadMedicationCalendar(): void {
   );
 }
 
+/**
+ * The Windows app stays running by the clock to deliver reminders, and it may always show
+ * notifications, so on a fresh start (before the welcome screen) they're switched on.
+ */
+export function remindersOnForNewWindowsInstall(): void {
+  if (desktopApp() && !state.settings.welcomed) state.settings.notify = true;
+}
+
 export async function enableNotifications(): Promise<boolean> {
   if (!("Notification" in window)) return false;
   const result = await Notification.requestPermission();
   return result === "granted";
 }
 
+/** Relative to the page, so it also works in the Windows app, which loads from files. */
+const NOTIFICATION_ICON = `${import.meta.env.BASE_URL}icon-192.png`;
+
 async function showNotification(title: string, body: string, tag: string): Promise<void> {
   try {
     // A service-worker notification also works on Android, where `new Notification` does not.
-    const registration = await navigator.serviceWorker?.getRegistration();
-    if (registration)
-      await registration.showNotification(title, { body, tag, icon: "/icon-192.png" });
-    else new Notification(title, { body, tag, icon: "/icon-192.png" });
+    // The Windows app has no service worker.
+    const registration = desktopApp()
+      ? undefined
+      : await navigator.serviceWorker?.getRegistration();
+    if (registration) {
+      await registration.showNotification(title, { body, tag, icon: NOTIFICATION_ICON });
+      return;
+    }
+    const notification = new Notification(title, { body, tag, icon: NOTIFICATION_ICON });
+    // Clicking it opens Today, bringing the Windows app back from the tray if it's hidden there.
+    notification.onclick = () => {
+      void desktopApp()?.showWindow();
+      window.focus();
+      show("today");
+    };
   } catch {
     // Notifications are a bonus; the in-app "Due now" card still shows.
   }

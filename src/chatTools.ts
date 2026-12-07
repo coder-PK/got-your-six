@@ -1,6 +1,7 @@
 import { CALL_REASON_IDS, GROUNDING_TECHNIQUE_IDS, PROVIDER_ROLES } from "../shared/protocol.js";
 import { openCall } from "./care.js";
 import { openGround, type TechniqueId } from "./ground.js";
+import { doseProblem, medNameProblem, recognizeMedicine, timesProblem } from "./medCheck.js";
 import { save, state, uid } from "./store.js";
 import { normalizeTime, todayKey } from "./time.js";
 import type { ProviderRole } from "./types.js";
@@ -40,24 +41,31 @@ export function runTool(name: string, input: Record<string, unknown>): ToolOutco
     }
 
     case "add_medication": {
-      const medName = asText(input.name, 80);
-      if (!medName) return fail("A medication needs a name.");
+      // The same rules as the form, so Talk can't save what the form would refuse.
+      const medName = asText(input.name, 200).replace(/\s+/g, " ");
+      const dose = asText(input.dose, 200).replace(/\s+/g, " ");
       const rawTimes = Array.isArray(input.times) ? input.times : [];
       const times = rawTimes
         .map((t) => (typeof t === "string" ? normalizeTime(t) : null))
         .filter((t): t is string => t !== null);
       const finalTimes = times.length ? [...new Set(times)].sort() : ["08:00"];
-      state.meds.push({
-        id: uid(),
-        name: medName,
-        dose: asText(input.dose, 40),
-        times: finalTimes,
-        log: {},
-      });
+      const problem =
+        medNameProblem(medName, state.meds) || doseProblem(dose) || timesProblem(finalTimes);
+      if (problem) return fail(`${problem} Ask the person, then try again.`);
+      state.meds.push({ id: uid(), name: medName, dose, times: finalTimes, log: {} });
       save();
+      // An unknown name is saved (no list is complete), but both Claude and the person hear about it.
+      const { known, suggestion } = recognizeMedicine(medName);
+      const unknownNote = known
+        ? ""
+        : ` It doesn't match any medicine the app knows${suggestion ? ` (maybe ${suggestion}?)` : ""}, so check the spelling.`;
       return {
-        result: JSON.stringify({ added: medName, times: finalTimes }),
-        summary: `Added medication: ${medName}`,
+        result: JSON.stringify({
+          added: medName,
+          times: finalTimes,
+          ...(known ? {} : { warning: `Not a medicine name the app recognizes.`, suggestion }),
+        }),
+        summary: `Added medication: ${medName}.${unknownNote}`,
       };
     }
 

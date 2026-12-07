@@ -49,12 +49,13 @@ export const TOOLS: Anthropic.Tool[] = [
   },
   {
     name: "add_medication",
-    description: "Add a medication with the times of day the user wants to be reminded.",
+    description:
+      "Add a medication with the times of day the user wants to be reminded. The app refuses names that look like random typing and doses without an amount and a unit; if it does, ask the user.",
     input_schema: {
       type: "object",
       properties: {
-        name: { type: "string" },
-        dose: { type: "string", description: "e.g. '2 mg'" },
+        name: { type: "string", description: "The name on the label, e.g. 'Prazosin'" },
+        dose: { type: "string", description: "An amount and a unit, e.g. '2 mg' or '1 tablet'" },
         times: {
           type: "array",
           items: { type: "string" },

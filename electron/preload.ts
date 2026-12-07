@@ -11,6 +11,7 @@ const bridge: DesktopBridge = {
   forgetTalkSetup: () => ipcRenderer.invoke("talk:forget"),
   openClaudeAi: () => ipcRenderer.invoke("talk:open-claude-ai"),
   chat: (body: ChatRequestBody) => ipcRenderer.invoke("talk:chat", body),
+  showWindow: () => ipcRenderer.invoke("window:show"),
 };
 
 contextBridge.exposeInMainWorld(DESKTOP_BRIDGE_NAME, bridge);

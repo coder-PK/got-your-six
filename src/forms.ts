@@ -1,21 +1,44 @@
+import { desktopApp } from "./desktop.js";
 import { el } from "./dom.js";
+import {
+  doseProblem,
+  MAX_DOSE_LENGTH,
+  MAX_NAME_LENGTH,
+  medNameProblem,
+  recognizeMedicine,
+  timesProblem,
+} from "./medCheck.js";
 import { closeSheet, openSheet } from "./overlay.js";
 import { save, state, uid } from "./store.js";
 import { todayKey } from "./time.js";
 import { toast } from "./toast.js";
+import type { Medication } from "./types.js";
 
-export function openAddMed(): void {
+const tidy = (text: string) => text.trim().replace(/\s+/g, " ");
+
+/** The form for a new medication, or for changing `existing` (its details are filled in). */
+export function openMedForm(existing?: Medication): void {
   openSheet((sheet) => {
-    sheet.appendChild(el("h2", "", "Add a medication"));
+    sheet.appendChild(el("h2", "", existing ? "Edit medication" : "Add a medication"));
     sheet.appendChild(
-      el("p", "sub", "Name it however you'll recognize it. Times are when you want the nudge."),
+      el(
+        "p",
+        "sub",
+        existing
+          ? "Change its name, dose or times. Doses you've already ticked off stay ticked."
+          : "Use the name on the label. Times are when you want the nudge.",
+      ),
     );
     const section = el("section");
     const name = el("input", "field");
     name.placeholder = "Name (e.g. Prazosin)";
+    name.maxLength = MAX_NAME_LENGTH;
+    name.value = existing?.name ?? "";
     name.setAttribute("aria-label", "Medication name");
     const dose = el("input", "field");
-    dose.placeholder = "Dose (e.g. 2 mg) — optional";
+    dose.placeholder = "Dose (e.g. 2 mg or 1 tablet) — optional";
+    dose.maxLength = MAX_DOSE_LENGTH;
+    dose.value = existing?.dose ?? "";
     dose.style.marginTop = "8px";
     dose.setAttribute("aria-label", "Dose");
     section.append(name, dose);
@@ -36,49 +59,112 @@ export function openAddMed(): void {
       row.append(input, remove);
       timesWrap.appendChild(row);
     };
-    addTimeRow("08:00");
+    for (const time of existing?.times ?? ["08:00"]) addTimeRow(time);
     const more = el("button", "btn small ghost", "Add another time");
     more.style.marginTop = "8px";
     more.onclick = () => addTimeRow("20:00");
     section.appendChild(more);
     sheet.appendChild(section);
 
+    // A warning (unknown name) can be overridden with "Save anyway"; an error can't.
+    const warning = el("div", "form-warning hide");
+    warning.setAttribute("role", "status");
     const error = el("div", "form-error hide");
-    sheet.appendChild(error);
-    const saveButton = el("button", "btn primary wide", "Save medication");
+    error.setAttribute("role", "alert");
+    sheet.append(warning, error);
+    const saveLabel = existing ? "Save changes" : "Save medication";
+    const saveButton = el("button", "btn primary wide", saveLabel);
     saveButton.style.marginTop = "20px";
+    let keptAnyway = "";
+    const clearWarning = () => {
+      keptAnyway = "";
+      warning.classList.add("hide");
+      saveButton.textContent = saveLabel;
+    };
+    name.oninput = () => {
+      name.classList.remove("invalid");
+      clearWarning();
+    };
+    dose.oninput = () => dose.classList.remove("invalid");
+
+    const showWarning = (typed: string, suggestion?: string) => {
+      warning.innerHTML = "";
+      warning.appendChild(
+        el(
+          "p",
+          undefined,
+          `“${typed}” doesn't match any medicine we know. Check the spelling on the label.`,
+        ),
+      );
+      if (suggestion) {
+        const use = el("button", "btn small", `Use ${suggestion}`);
+        use.onclick = () => {
+          name.value = suggestion;
+          clearWarning();
+          name.focus();
+        };
+        warning.appendChild(use);
+      }
+      warning.appendChild(el("p", "foot", "If the name is right, press Save anyway."));
+      warning.classList.remove("hide");
+      keptAnyway = typed;
+      saveButton.textContent = "Save anyway";
+    };
+
     saveButton.onclick = () => {
-      const times = Array.from(timesWrap.querySelectorAll("input"))
-        .map((input) => input.value)
-        .filter(Boolean);
-      const problem = !name.value.trim()
-        ? "Give the medication a name."
-        : times.length === 0
-          ? "Pick at least one time of day."
-          : "";
+      const typedName = tidy(name.value);
+      const typedDose = tidy(dose.value);
+      const times = [
+        ...new Set(
+          Array.from(timesWrap.querySelectorAll("input"))
+            .map((input) => input.value)
+            .filter(Boolean),
+        ),
+      ].sort();
+      const nameIssue = medNameProblem(typedName, state.meds, existing?.id);
+      const doseIssue = doseProblem(typedDose);
+      const problem = nameIssue || doseIssue || timesProblem(times);
+      name.classList.toggle("invalid", Boolean(nameIssue));
+      dose.classList.toggle("invalid", Boolean(doseIssue && !nameIssue));
       if (problem) {
-        name.classList.toggle("invalid", !name.value.trim());
+        warning.classList.add("hide");
         error.textContent = problem;
         error.classList.remove("hide");
         return;
       }
-      state.meds.push({
-        id: uid(),
-        name: name.value.trim(),
-        dose: dose.value.trim(),
-        times: [...new Set(times)].sort(),
-        log: {},
-      });
+      error.classList.add("hide");
+
+      // Only a new or changed name is checked against the list, and only until they keep it anyway.
+      const nameChanged =
+        !existing || tidy(existing.name).toLowerCase() !== typedName.toLowerCase();
+      if (nameChanged && keptAnyway !== typedName) {
+        const { known, suggestion } = recognizeMedicine(typedName);
+        if (!known) {
+          showWarning(typedName, suggestion);
+          return;
+        }
+      }
+
+      const current = existing && state.meds.find((med) => med.id === existing.id);
+      if (current) {
+        current.name = typedName;
+        current.dose = typedDose;
+        current.times = times;
+      } else {
+        state.meds.push({ id: uid(), name: typedName, dose: typedDose, times, log: {} });
+      }
       save();
       closeSheet();
-      toast(`${name.value.trim()} added.`);
+      toast(current ? `${typedName} updated.` : `${typedName} added.`);
     };
     sheet.appendChild(saveButton);
     sheet.appendChild(
       el(
         "p",
         "foot",
-        "Reminders show up here and as notifications while the app is open. For alerts when it's closed, use “Add to my phone's calendar” under your medications.",
+        desktopApp()
+          ? "Reminders show up on Today and as notifications, even with the window closed, while the app is running by the clock."
+          : "Reminders show up here and as notifications while the app is open. For alerts when it's closed, use “Add to my phone's calendar” under your medications.",
       ),
     );
     setTimeout(() => name.focus(), 80);

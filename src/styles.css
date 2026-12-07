@@ -281,6 +281,40 @@ header {
   font-size: 13.5px;
   margin-top: 8px;
 }
+/* Something to double-check that can still be saved, such as an unknown medication name. */
+.form-warning {
+  background: var(--signal-soft);
+  border: 1px solid var(--signal);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-top: 12px;
+  font-size: 14px;
+}
+.form-warning p {
+  margin: 0 0 8px;
+}
+.form-warning .foot {
+  margin: 8px 0 0;
+}
+
+/* A medication's name, which opens it for editing. */
+.med-edit {
+  display: block;
+  width: 100%;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.med-edit:hover {
+  text-decoration: underline;
+}
+.med-hint {
+  margin: 10px 0 0;
+}
 
 /* ---------- list items ---------- */
 .item {
@@ -465,6 +499,9 @@ header {
 }
 
 /* ---------- mood scale ---------- */
+.checkin-help {
+  margin: 2px 0 10px;
+}
 .scale {
   display: grid;
   grid-template-columns: repeat(5, 1fr);

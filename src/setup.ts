@@ -2,6 +2,7 @@ import { askToConfirm } from "./askToConfirm.js";
 import { createBackup, parseBackup } from "./backup.js";
 import { insideClaude, viewerDownloads } from "./viewerClaude.js";
 import { playChime } from "./celebrate.js";
+import { desktopApp } from "./desktop.js";
 import { $, el } from "./dom.js";
 import { isValidPin, hasPin, removePin, setPin } from "./lock.js";
 import { lockNow } from "./lockScreen.js";
@@ -204,7 +205,7 @@ function lockSection(): HTMLElement {
 function dataSection(): HTMLElement {
   const wrap = section(
     "Your data",
-    "Everything lives in this browser on this device. The only thing that leaves it is what you send in Talk (see above). Clearing your browser data clears this too, so keep a backup.",
+    "Everything is saved on this device as you go, so closing the app doesn't lose it. The only thing that leaves it is what you send in Talk (see above). Clearing your browser data clears it, so keep a backup.",
   );
 
   const row = el("div", "row");
@@ -378,7 +379,9 @@ export function openSetup(): void {
     watch.appendChild(
       toggleRow(
         "Medication notifications",
-        "Show a notification when a dose is due while the app is open. For alerts when it's closed, add the reminders to your phone's calendar (button under Medication on Today).",
+        desktopApp()
+          ? "Show a notification when a dose is due. Closing the window keeps the app running by the clock, so reminders still arrive; quitting from its icon there stops them."
+          : "Show a notification when a dose is due while the app is open. For alerts when it's closed, add the reminders to your phone's calendar (button under Medication on Today).",
         state.settings.notify,
         (checked, box) => {
           if (!checked) {

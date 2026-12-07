@@ -2,11 +2,11 @@ import { askToConfirm } from "./askToConfirm.js";
 import { openMedCall } from "./care.js";
 import { celebrate, MESSAGES, pickMessage } from "./celebrate.js";
 import { $, $$, CHECK_ICON, el } from "./dom.js";
-import { openAddMed, openAddNote, openAddTask } from "./forms.js";
+import { openAddNote, openAddTask, openMedForm } from "./forms.js";
 import { openGround, walkSteps } from "./ground.js";
 import { allDosesTaken, doseOccurrence, doseTiming, isDoseTaken, medStreak } from "./medStatus.js";
 import { show } from "./nav.js";
-import { leaveSampleData } from "./onboarding.js";
+import { leaveSampleData, loadSampleData } from "./onboarding.js";
 import { openSheet } from "./overlay.js";
 import { downloadMedicationCalendar } from "./reminders.js";
 import { Signals } from "./signals.js";
@@ -190,7 +190,12 @@ function renderMeds(): void {
       (from) => toggleMed(med, time, from),
     );
     const body = el("div", "body");
-    body.appendChild(el("div", "t", med.name + (med.dose ? ` · ${med.dose}` : "")));
+    // Tapping the name opens the medication for editing, as tapping a note does.
+    const name = el("button", "t med-edit", med.name + (med.dose ? ` · ${med.dose}` : ""));
+    name.setAttribute("aria-label", `Edit ${med.name}`);
+    name.title = "Change the name, dose or times";
+    name.onclick = () => openMedForm(med);
+    body.appendChild(name);
     const due = !taken && doseOccurrence(time).minutesLate >= 0;
     const chip = el("span", `time-chip${due ? " due" : ""}`, fmtTime(time) + (due ? " · due" : ""));
     const ask = el("button", "askbtn", "Ask");
@@ -215,6 +220,9 @@ function renderMeds(): void {
     list.appendChild(item);
   }
 
+  actions.appendChild(
+    el("div", "foot med-hint", "Tap a medication's name to change its dose or times."),
+  );
   const calendar = el("button", "btn small wide", "Add reminders to my phone's calendar");
   calendar.style.marginTop = "12px";
   calendar.onclick = downloadMedicationCalendar;
@@ -628,7 +636,7 @@ function renderNotices(): void {
 
   if (!state.settings.hideGettingStarted) {
     const steps = [
-      { done: state.meds.length > 0, label: "Add a medication", action: openAddMed },
+      { done: state.meds.length > 0, label: "Add a medication", action: () => openMedForm() },
       {
         done: state.notes.length > 0,
         label: "Write a note to yourself",
@@ -672,6 +680,10 @@ function renderNotices(): void {
     };
     row.appendChild(hide);
     card.appendChild(row);
+    // The welcome screen only appears once, so sample data is offered here too.
+    const sample = el("button", "link-btn", "Look around with sample data first");
+    sample.onclick = () => void loadSampleData();
+    card.appendChild(sample);
     slot.appendChild(card);
   }
 }
@@ -689,7 +701,7 @@ export function renderToday(): void {
 }
 
 export function initToday(): void {
-  $("#addMedBtn").onclick = openAddMed;
+  $("#addMedBtn").onclick = () => openMedForm();
   $("#addTaskBtn").onclick = openAddTask;
   $("#addNoteBtn").onclick = () => openAddNote();
   $("#skipCheckin").onclick = () => {

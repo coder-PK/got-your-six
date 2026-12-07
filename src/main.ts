@@ -18,7 +18,7 @@ import { renderPlaybooks } from "./playbooks.js";
 import { initPressFeedback } from "./pressFeedback.js";
 import { initProblemLog } from "./problemLog.js";
 import { registerServiceWorker } from "./pwa.js";
-import { startReminders } from "./reminders.js";
+import { remindersOnForNewWindowsInstall, startReminders } from "./reminders.js";
 import { initRoutines } from "./routines.js";
 import { initSetup } from "./setup.js";
 import { Signals } from "./signals.js";
@@ -32,6 +32,7 @@ import { initToday, renderToday } from "./today.js";
 initProblemLog();
 
 load();
+remindersOnForNewWindowsInstall();
 applyTheme();
 Signals.enabled = state.settings.detect;
 

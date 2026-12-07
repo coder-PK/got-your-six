@@ -104,7 +104,7 @@ export function openWelcome(): void {
       el(
         "p",
         "foot",
-        "Sample data is made up, so you can look around without typing anything real. What you enter yourself stays in this browser on this device.",
+        "Sample data is made up, so you can look around without typing anything real. What you enter yourself is saved on this device as you go, so closing the app doesn't lose it.",
       ),
     ).style.marginTop = "14px";
   });
