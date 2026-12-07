@@ -12,6 +12,8 @@ const bridge: DesktopBridge = {
   openClaudeAi: () => ipcRenderer.invoke("talk:open-claude-ai"),
   chat: (body: ChatRequestBody) => ipcRenderer.invoke("talk:chat", body),
   showWindow: () => ipcRenderer.invoke("window:show"),
+  startWithWindows: () => ipcRenderer.invoke("startup:get"),
+  setStartWithWindows: (on: boolean) => ipcRenderer.invoke("startup:set", on),
 };
 
 contextBridge.exposeInMainWorld(DESKTOP_BRIDGE_NAME, bridge);

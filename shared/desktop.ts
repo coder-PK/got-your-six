@@ -38,6 +38,16 @@ export interface DesktopBridge {
   chat(body: ChatRequestBody): Promise<ChatReply>;
   /** Brings the window back from the tray, for a clicked medication reminder. */
   showWindow(): Promise<void>;
+  /** Whether the app starts (quietly, in the tray) when the person signs in to Windows. */
+  startWithWindows(): Promise<StartWithWindows>;
+  /** Turns starting with Windows on or off; resolves with the new state. */
+  setStartWithWindows(on: boolean): Promise<StartWithWindows>;
+}
+
+export interface StartWithWindows {
+  /** False in a copy run from the project folder, which must never start with Windows. */
+  available: boolean;
+  on: boolean;
 }
 
 /** The name the bridge has on `window`. */

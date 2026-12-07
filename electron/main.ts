@@ -20,6 +20,7 @@ import {
   looksLikeApiKey,
   TALK_ON_CLAUDE_AI_URL,
   type SaveKeyResult,
+  type StartWithWindows,
   type TalkSetup,
 } from "../shared/desktop.js";
 
@@ -93,6 +94,41 @@ ipcMain.handle("talk:chat", async (_event, body: unknown) =>
   handleChat(body, "desktop", { apiKey: (await readKey()) ?? undefined }),
 );
 
+/* ---------- starting with Windows ---------- */
+
+/** Added when Windows starts the app at sign-in, so it opens in the tray without a window. */
+const STARTED_BY_WINDOWS = "--started-by-windows";
+/** The name of its entry in Windows' list of programs to start at sign-in. */
+const LOGIN_ITEM = { name: "Got Your Six", path: process.execPath, args: [STARTED_BY_WINDOWS] };
+
+function startWithWindows(): StartWithWindows {
+  // A copy run from the project folder is bare Electron and must never start with Windows.
+  if (!app.isPackaged) return { available: false, on: false };
+  return { available: true, on: app.getLoginItemSettings(LOGIN_ITEM).openAtLogin };
+}
+
+function setStartWithWindows(on: unknown): StartWithWindows {
+  if (app.isPackaged) app.setLoginItemSettings({ ...LOGIN_ITEM, openAtLogin: on === true });
+  return startWithWindows();
+}
+
+/** Starting with Windows is on by default, set once; after that the switch in Setup decides. */
+async function startWithWindowsByDefault(): Promise<void> {
+  if (!app.isPackaged) return;
+  const decidedFile = join(app.getPath("userData"), "start-with-windows-set");
+  try {
+    await readFile(decidedFile);
+    return;
+  } catch {
+    // Not set yet.
+  }
+  setStartWithWindows(true);
+  await writeFile(decidedFile, "");
+}
+
+ipcMain.handle("startup:get", () => startWithWindows());
+ipcMain.handle("startup:set", (_event, on: unknown) => setStartWithWindows(on));
+
 /* ---------- the window ---------- */
 
 /** Set once the person really means to quit (the tray's Quit, or Windows shutting down). */
@@ -139,13 +175,16 @@ async function explainTrayOnce(): Promise<void> {
   setTimeout(() => notice.show(), 1000);
 }
 
-function createWindow(): BrowserWindow {
+/** `visible` is false when Windows starts the app at sign-in: the page runs, the window waits. */
+function createWindow(visible = true): BrowserWindow {
   const window = new BrowserWindow({
     width: 1100,
     height: 820,
     minWidth: 360,
     minHeight: 520,
     title: "Got Your Six",
+    // The program file keeps Electron's own icon (see package.json), so the window sets ours.
+    icon: join(here, "app", "icon-512.png"),
     show: false,
     autoHideMenuBar: true,
     backgroundColor: "#15171c",
@@ -158,7 +197,7 @@ function createWindow(): BrowserWindow {
       backgroundThrottling: false,
     },
   });
-  window.once("ready-to-show", () => window.show());
+  if (visible) window.once("ready-to-show", () => window.show());
   // Closing the window hides it in the tray, so reminders keep coming. Quit is in the tray menu.
   window.on("close", (event) => {
     if (quitting) return;
@@ -222,7 +261,8 @@ if (!app.requestSingleInstanceLock()) {
     quitting = true;
   });
   void app.whenReady().then(() => {
-    createWindow();
+    createWindow(!process.argv.includes(STARTED_BY_WINDOWS));
     createTray();
+    void startWithWindowsByDefault();
   });
 }

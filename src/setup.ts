@@ -57,6 +57,46 @@ function toggleRow(
   return label;
 }
 
+/**
+ * In the installed Windows app only: a switch for starting with Windows, placed after `after`
+ * once the desktop side answers. The website and a copy run from the project folder never show it.
+ */
+function addStartWithWindowsRow(after: HTMLElement): void {
+  const bridge = desktopApp();
+  if (!bridge) return;
+  void bridge
+    .startWithWindows()
+    .then((startup) => {
+      if (!startup.available) return;
+      after.after(
+        toggleRow(
+          "Start when Windows starts",
+          "Got Your Six opens quietly by the clock when you sign in, so medication reminders arrive without you opening it first.",
+          startup.on,
+          (checked, box) => {
+            bridge
+              .setStartWithWindows(checked)
+              .then((now) => {
+                box.checked = now.on;
+                toast(
+                  now.on
+                    ? "Got Your Six will start by the clock when you sign in to Windows."
+                    : "Got Your Six won't start on its own now. Open it to get reminders.",
+                );
+              })
+              .catch(() => {
+                box.checked = !checked;
+                toast("Couldn't change that setting. Try again in a moment.");
+              });
+          },
+        ),
+      );
+    })
+    .catch(() => {
+      // The desktop side didn't answer: leave the switch out rather than show a wrong state.
+    });
+}
+
 function download(filename: string, text: string, type: string): void {
   const url = URL.createObjectURL(new Blob([text], { type }));
   const link = document.createElement("a");
@@ -376,7 +416,7 @@ export function openSetup(): void {
         },
       ),
     );
-    watch.appendChild(
+    const notifyRow = watch.appendChild(
       toggleRow(
         "Medication notifications",
         desktopApp()
@@ -399,6 +439,7 @@ export function openSetup(): void {
         },
       ),
     );
+    addStartWithWindowsRow(notifyRow);
     watch.appendChild(
       toggleRow(
         "Let Talk see my medications, tasks and care team",

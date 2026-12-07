@@ -46,12 +46,14 @@ npm run desktop       # build it and open it in a window, to try changes
 npm run dist:desktop  # build the installer: release/Got Your Six Setup <version>.exe
 ```
 
-The installer is not signed, so the first time someone runs it Windows shows "Windows protected your PC". Click **More info**, then **Run anyway**. On a PC with **Smart App Control** turned on (Windows 11), Windows may refuse to open the app at all ("An Application Control policy has blocked this file"); only signing the app fixes that, so use the website or claude.ai version there. It installs for that Windows user only, adds Got Your Six to the Start menu and desktop, and opens it.
+The installer is not signed, so the first time someone runs it Windows shows "Windows protected your PC". Click **More info**, then **Run anyway**. It installs for that Windows user only, adds Got Your Six to the Start menu and desktop, and opens it.
 
 - **Data** stays on that computer, separate from the website and the claude.ai version. Setup's backup and restore move it between them.
 - **Talk** uses the person's own Anthropic API key, entered in the Talk tab. The key is checked with Anthropic, stored encrypted with Windows' own protection (Electron's `safeStorage`), and never handed to the page. Anyone without a key can choose "I don't have an API key", and Talk then opens the claude.ai version in their browser.
 - **Calls** behave as on any computer: a practice call, or the number to call from a phone.
 - **Reminders** keep coming after the window is closed: closing it hides it, and the app keeps running with an icon by the clock (the system tray). Click the icon to open it again; right-click it and choose Quit to stop it, which also stops reminders. Medication notifications are on by default on a new install.
+- **Starting with Windows** is on by default: at sign-in the app starts by the clock with no window, so reminders work without opening it. Setup's "Start when Windows starts" switch turns it off; uninstalling removes it (`installer/uninstall.nsh`).
+- **Smart App Control** (Windows 11) blocks unsigned programs it doesn't recognise. So the build leaves the program file exactly as Electron ships it (`asar: false` and `signAndEditExecutable: false` in `package.json`), which Windows does recognise. The cost: the program file, shortcuts and notifications show Electron's icon rather than ours, and Task Manager may list it as "Electron". Signing the app would remove that trade-off.
 
 Never commit the `release/` folder (git ignores it). Share the installer from the repository's Releases page or a file link instead.
 

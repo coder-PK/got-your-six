@@ -36,6 +36,14 @@ function pretendDesktop(saved: TalkSetup) {
         stopReason: "end_turn",
       },
     })),
+    startWithWindows: vi.fn<DesktopBridge["startWithWindows"]>(async () => ({
+      available: true,
+      on: true,
+    })),
+    setStartWithWindows: vi.fn<DesktopBridge["setStartWithWindows"]>(async (on) => ({
+      available: true,
+      on,
+    })),
   };
   vi.stubGlobal("desktopApp", bridge);
   return bridge;
@@ -204,6 +212,52 @@ describe("the rest of the Windows app", () => {
     link.dispatchEvent(click);
     expect(click.defaultPrevented).toBe(true);
     expect(document.querySelector("#call")?.textContent).toContain("Practice call");
+  });
+});
+
+const startSwitch = () =>
+  Array.from(document.querySelectorAll<HTMLLabelElement>("#sheet label.sw"))
+    .find((row) => row.textContent?.includes("Start when Windows starts"))
+    ?.querySelector("input");
+
+describe("starting with Windows", () => {
+  it("Setup shows the switch, on, and turning it off tells the app", async () => {
+    const bridge = pretendDesktop({ hasKey: false, usesClaudeAi: false });
+    startApp();
+    openSetup();
+    await vi.waitFor(() => expect(startSwitch()?.checked).toBe(true));
+    startSwitch()!.click();
+    await vi.waitFor(() => expect(document.body.textContent).toContain("won't start on its own"));
+    expect(bridge.setStartWithWindows).toHaveBeenCalledWith(false);
+    expect(startSwitch()?.checked).toBe(false);
+  });
+
+  it("puts the switch back if the change didn't go through", async () => {
+    const bridge = pretendDesktop({ hasKey: false, usesClaudeAi: false });
+    bridge.setStartWithWindows.mockRejectedValue(new Error("no answer"));
+    startApp();
+    openSetup();
+    await vi.waitFor(() => expect(startSwitch()).toBeDefined());
+    startSwitch()!.click();
+    await vi.waitFor(() => expect(document.body.textContent).toContain("Couldn't change that"));
+    expect(startSwitch()?.checked).toBe(true);
+  });
+
+  it("a copy run from the project folder never offers it", async () => {
+    const bridge = pretendDesktop({ hasKey: false, usesClaudeAi: false });
+    bridge.startWithWindows.mockResolvedValue({ available: false, on: false });
+    startApp();
+    openSetup();
+    await settle();
+    expect(bridge.startWithWindows).toHaveBeenCalled();
+    expect(startSwitch()).toBeUndefined();
+  });
+
+  it("the website never offers it", () => {
+    startApp();
+    openSetup();
+    expect(document.querySelector("#sheet")?.textContent).toContain("Medication notifications");
+    expect(startSwitch()).toBeUndefined();
   });
 });
 
