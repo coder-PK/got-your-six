@@ -34,6 +34,7 @@ export function defaultSettings(): Settings {
     triedGround: false,
     celebrations: true,
     chime: false,
+    simple: false,
   };
 }
 
@@ -195,6 +196,7 @@ function parseSettings(raw: unknown): Settings {
     "triedGround",
     "celebrations",
     "chime",
+    "simple",
   ] as const;
   for (const key of flags) {
     const value = raw[key];

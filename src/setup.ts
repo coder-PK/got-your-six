@@ -12,6 +12,7 @@ import { downloadMedicationCalendar, enableNotifications } from "./reminders.js"
 import { Signals } from "./signals.js";
 import { refreshSignalsUi } from "./signalsUi.js";
 import { eraseAll, replaceState, save, state } from "./store.js";
+import { setSimpleMode } from "./simpleMode.js";
 import { talkSetupSection } from "./talkSetup.js";
 import { applyTheme } from "./theme.js";
 import { toast } from "./toast.js";
@@ -342,6 +343,14 @@ export function openSetup(): void {
     sheet.appendChild(contactsSection());
 
     const watch = section("How it works for you");
+    watch.appendChild(
+      toggleRow(
+        "Simple mode",
+        "Shows only your medications, today's tasks, Ground me, Talk and a button to call for help, for days when the full app is too much. Nothing is deleted: everything comes back when you turn it off.",
+        state.settings.simple,
+        (checked) => setSimpleMode(checked),
+      ),
+    );
     watch.appendChild(
       toggleRow(
         "Notice when things are escalating",

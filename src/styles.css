@@ -1933,3 +1933,20 @@ a.btn {
   text-decoration: none;
   text-align: center;
 }
+
+/* ---------- simple mode: only medications, tasks, Ground me, Talk and help ---------- */
+body.simple .full-only {
+  display: none !important;
+}
+.simple-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.simple-help {
+  margin-top: 12px;
+  min-height: 48px;
+  font-weight: 600;
+}

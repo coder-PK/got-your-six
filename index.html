@@ -82,11 +82,13 @@
           <div class="sub" id="dateline"></div>
         </div>
 
-        <div id="noticeSlot"></div>
+        <div id="simpleSlot"></div>
+
+        <div id="noticeSlot" class="full-only"></div>
         <div id="offerSlot"></div>
         <div id="dueSlot"></div>
 
-        <div class="block" id="checkinBlock">
+        <div class="block full-only" id="checkinBlock">
           <h2>
             Where are you right now?<span class="sp"></span
             ><button class="btn small ghost" id="skipCheckin">Skip</button>
@@ -109,7 +111,7 @@
           <div id="medActions"></div>
         </div>
 
-        <div class="block">
+        <div class="block" id="taskBlock">
           <h2>
             Today<span class="count-chip hide" id="taskCount"></span><span class="sp"></span
             ><button class="btn small ghost" id="addTaskBtn">Add</button>
@@ -126,7 +128,7 @@
           <div id="taskList"></div>
         </div>
 
-        <div class="block" id="notesBlock">
+        <div class="block full-only" id="notesBlock">
           <h2>Notes to yourself</h2>
           <div class="sub" style="margin-bottom: 10px">
             Written when you're steady. Shown when you're not.
@@ -263,7 +265,7 @@
           </svg>
           Talk
         </button>
-        <button class="tab" data-view="plan">
+        <button class="tab full-only" data-view="plan">
           <svg
             viewBox="0 0 24 24"
             fill="none"
@@ -276,7 +278,7 @@
           </svg>
           Plan
         </button>
-        <button class="tab" data-view="care">
+        <button class="tab full-only" data-view="care">
           <svg
             viewBox="0 0 24 24"
             fill="none"

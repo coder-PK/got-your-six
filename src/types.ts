@@ -95,6 +95,8 @@ export interface Settings {
   celebrations: boolean;
   /** A soft chime with celebrations. Off by default so nothing makes a sudden sound. */
   chime: boolean;
+  /** Shows only medications, Ground me and Talk, for days when the full app is too much. */
+  simple: boolean;
 }
 
 export interface AppState {
