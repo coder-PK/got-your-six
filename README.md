@@ -46,7 +46,7 @@ npm run desktop       # build it and open it in a window, to try changes
 npm run dist:desktop  # build the installer: release/Got Your Six Setup <version>.exe
 ```
 
-The installer is not signed, so the first time someone runs it Windows shows "Windows protected your PC". Click **More info**, then **Run anyway**. It installs for that Windows user only, adds Got Your Six to the Start menu and desktop, and opens it.
+The installer is not signed, so the first time someone runs it Windows shows "Windows protected your PC". Click **More info**, then **Run anyway**. On a PC with **Smart App Control** turned on (Windows 11), Windows may refuse to open the app at all ("An Application Control policy has blocked this file"); only signing the app fixes that, so use the website or claude.ai version there. It installs for that Windows user only, adds Got Your Six to the Start menu and desktop, and opens it.
 
 - **Data** stays on that computer, separate from the website and the claude.ai version. Setup's backup and restore move it between them.
 - **Talk** uses the person's own Anthropic API key, entered in the Talk tab. The key is checked with Anthropic, stored encrypted with Windows' own protection (Electron's `safeStorage`), and never handed to the page. Anyone without a key can choose "I don't have an API key", and Talk then opens the claude.ai version in their browser.

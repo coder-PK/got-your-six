@@ -1,4 +1,5 @@
-import { celebrate } from "./celebrate.js";
+import { recordGrounded } from "./calm.js";
+import { celebrate, MESSAGES, pickMessage } from "./celebrate.js";
 import { $, el } from "./dom.js";
 import { canDial, openCrisis, openPhoneOnly, telDigits } from "./help.js";
 import { closeSheet, isSheetOpen, syncScrollLock } from "./overlay.js";
@@ -461,6 +462,9 @@ function techSenses(): void {
 /* --- after: what helped, and where to go next --- */
 function afterTechnique(id: TechniqueId): void {
   stopLoops();
+  // Finishing an exercise is the effort, so it counts for the calm tally whatever comes next.
+  recordGrounded();
+  save();
   $("#gBack").classList.add("hide");
   const b = body();
   b.innerHTML = "";
@@ -488,10 +492,12 @@ function afterTechnique(id: TechniqueId): void {
       if (score === 2) {
         Signals.clear();
         closeGround();
+        celebrate(pickMessage(MESSAGES.groundedBetter), "calm");
       } else if (score === 1) {
         Signals.dismissedUntil = Date.now() + 10 * 60 * 1000;
         Signals.recompute();
         groundMenu();
+        celebrate("A little better still counts. Another one might take it further.", "calm");
       } else stillRough();
     };
     menu.appendChild(button);
@@ -506,7 +512,7 @@ function stillRough(): void {
   const sub = el(
     "div",
     "gtext",
-    "Not every tool works every time, and that's not a failure on your part. You've got options.",
+    "You tried, and that counts. Not every tool works every time, and that's not a failure on your part. You've got options.",
   );
   sub.style.marginBottom = "22px";
   b.appendChild(sub);

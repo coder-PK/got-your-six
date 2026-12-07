@@ -1,4 +1,5 @@
 import { askToConfirm } from "./askToConfirm.js";
+import { calmTally, calmTallyText } from "./calm.js";
 import { openMedCall } from "./care.js";
 import { celebrate, MESSAGES, pickMessage } from "./celebrate.js";
 import { $, $$, CHECK_ICON, el } from "./dom.js";
@@ -688,8 +689,17 @@ function renderNotices(): void {
   }
 }
 
+/** "Last 7 days: grounded yourself 3 times · 1 call" under the date, hidden until there's one. */
+function renderCalmTally(): void {
+  const line = $("#calmTally");
+  const text = calmTallyText(calmTally());
+  line.textContent = text;
+  line.classList.toggle("hide", !text);
+}
+
 export function renderToday(): void {
   renderGreeting();
+  renderCalmTally();
   renderNotices();
   renderDue();
   renderCheckin();

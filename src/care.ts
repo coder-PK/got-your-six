@@ -1,5 +1,6 @@
 import { PROVIDER_ROLES } from "../shared/protocol.js";
 import { askToConfirm } from "./askToConfirm.js";
+import { celebrate, MESSAGES, pickMessage } from "./celebrate.js";
 import { checkContact, type ContactInput } from "./contactCheck.js";
 import { $, el, esc } from "./dom.js";
 import { canDial, dialMode, openCrisis, openPhoneOnly, telDigits } from "./help.js";
@@ -899,7 +900,7 @@ function drawAfter(): void {
     }
     save();
     closeCall();
-    toast("Call saved to your log.");
+    celebrate(pickMessage(practice ? MESSAGES.practiceCall : MESSAGES.callMade), "calm");
   };
   const noAnswer = el("button", "btn", "Couldn't get through");
   noAnswer.onclick = () => {
@@ -912,6 +913,7 @@ function drawAfter(): void {
     });
     save();
     drawWho();
+    celebrate("Trying counts. You can try again, or pick someone else.", "calm");
   };
   bar.append(saveButton, noAnswer);
   b.appendChild(bar);

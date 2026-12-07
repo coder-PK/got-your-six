@@ -1440,6 +1440,40 @@ label.sw .d {
     transform: translate(-50%, 10px);
   }
 }
+/* Today's count of calm moments under the date. */
+.calm-tally {
+  margin-top: 6px;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+}
+.calm-tally::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: middle;
+}
+
+/* A calm moment: soft colours, a slow fade and a glow, nothing that pops or bounces. */
+.toast.calm {
+  background: var(--accent-soft);
+  color: var(--ink);
+  border: 1px solid var(--accent);
+  font-size: 15px;
+  box-shadow:
+    0 0 0 6px color-mix(in srgb, var(--accent) 12%, transparent),
+    0 10px 30px -10px color-mix(in srgb, var(--accent) 55%, transparent);
+  animation: toast-calm 0.9s ease-out;
+}
+@keyframes toast-calm {
+  from {
+    opacity: 0;
+  }
+}
 @keyframes toast-celebrate {
   from {
     opacity: 0;

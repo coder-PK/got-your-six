@@ -48,6 +48,7 @@ export function defaultState(): AppState {
     providers: [],
     calllog: [],
     helped: {},
+    grounded: [],
     checkins: [],
     settings: defaultSettings(),
     chat: [],
@@ -119,6 +120,8 @@ function parseTask(raw: unknown): Task | null {
 }
 
 export const MAX_ROUTINE_STEPS = 20;
+/** How many finished Ground me exercises are remembered. */
+export const MAX_GROUNDED = 200;
 
 function parseRoutine(raw: unknown): Routine | null {
   if (!isRecord(raw)) return null;
@@ -229,6 +232,12 @@ export function normalizeState(raw: unknown): AppState {
   state.providers = list(raw.providers, 60, parseProvider);
   state.calllog = list(raw.calllog, 50, parseCall);
   state.checkins = list(raw.checkins, 200, parseCheckin);
+  // The newest are the ones the tally needs, so keep the end of the list.
+  state.grounded = list(
+    Array.isArray(raw.grounded) ? raw.grounded.slice(-MAX_GROUNDED) : [],
+    MAX_GROUNDED,
+    finite,
+  );
   state.chat = list(raw.chat, 40, parseChatMessage);
   state.settings = parseSettings(raw.settings);
   state.sample = raw.sample === true;

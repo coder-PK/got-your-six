@@ -2,6 +2,8 @@ import { normalizeState } from "./normalize.js";
 import { todayKey } from "./time.js";
 import type { AppState } from "./types.js";
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 /**
  * Made-up data so someone can try every screen without typing anything real.
  * Phone numbers use the 555-01xx range, which is reserved for fiction.
@@ -43,6 +45,8 @@ export function buildSampleState(day: string = todayKey(), now: Date = new Date(
       { id: "sample-t3", title: "Text a friend back", note: "", done: true, day },
     ],
     notes: ["This always passes. Give it twenty minutes.", "I got through it then. I am here now."],
+    // Two earlier Ground me sessions, so the calm tally on Today shows and counts up when tried.
+    grounded: [now.getTime() - 3 * DAY_MS, now.getTime() - DAY_MS],
     contacts: [{ name: "Alex (sample friend)", phone: "555-0123" }],
     providers: [
       {

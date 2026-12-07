@@ -109,6 +109,8 @@ export interface AppState {
   calllog: CallLogEntry[];
   /** Grounding technique id -> how much it has helped. */
   helped: Record<string, number>;
+  /** When a Ground me exercise was finished (milliseconds), for the calm tally on Today. */
+  grounded: number[];
   checkins: Checkin[];
   settings: Settings;
   chat: ChatMessage[];

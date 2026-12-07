@@ -2,7 +2,8 @@ import { el } from "./dom.js";
 import { state } from "./store.js";
 import { toast } from "./toast.js";
 
-export type CelebrationSize = "small" | "big";
+/** "calm" is for moments of settling down: a soft message only, no confetti or sound. */
+export type CelebrationSize = "small" | "big" | "calm";
 
 /** Soft colours that read on both the light and dark themes. */
 const CONFETTI_COLORS = ["var(--accent)", "var(--signal)", "#9cc9b5", "#e8c27a", "#b8a9d9"];
@@ -15,6 +16,19 @@ export const MESSAGES = {
     "Done, and on time.",
   ],
   taskDone: ["Done. One less thing.", "Checked off.", "That's done. Nice.", "One down."],
+  groundedBetter: [
+    "You brought yourself back down. That's a skill, and you just used it.",
+    "You did that. You brought yourself back.",
+    "That took effort, and it worked. Well done.",
+  ],
+  callMade: [
+    "You made the call. That's the hard part done. It's saved in your log.",
+    "Call made. That's not a small thing. It's saved in your log.",
+  ],
+  practiceCall: [
+    "Practice counts. The real call will feel more familiar. It's saved in your log.",
+    "Good practice. Next time you'll know how it goes. It's saved in your log.",
+  ],
 };
 
 const lastPicked = new Map<string[], string>();
@@ -131,6 +145,11 @@ export function playChime(size: CelebrationSize): void {
 export function celebrate(message: string, size: CelebrationSize, from?: DOMRect | null): void {
   if (!state.settings.celebrations) {
     toast(message);
+    return;
+  }
+  // Someone who has just settled shouldn't be jolted, so calm moments get no burst or chime.
+  if (size === "calm") {
+    toast(message, { tone: "calm" });
     return;
   }
   if (!prefersReducedMotion()) confetti(from, size);
