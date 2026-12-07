@@ -32,6 +32,7 @@ Milestone: a classmate opens a link, taps "Try with sample data", and can use al
 
 - 2026-12-06 — Quick wins from the simulated-user report and the "take responsibility" lesson: a line under the check-in explaining the 1–5 scale ("Losing it" means overwhelmed; 4 or 5 opens Ground me); "saved on this device as you go, so closing the app doesn't lose anything" on the welcome screen, Today's footer and Setup's backup section; "Look around with sample data first" in Today's "Getting set up" card; the nine small icons redrawn from scratch (their source was unknown); an MIT `LICENSE` file. The student looked them over.
 - 2026-12-06 — Calm moments are celebrated quietly. Finishing a Ground me exercise and saving, practising or trying a call from Care get a soft message that fades in with a glow (no confetti, bounce or chime): "Better" gets "You brought yourself back down…", "A little" and "No change" get "still counts" / "You tried, and that counts", a saved call "You made the call. That's the hard part done.", a practice call "Good practice…", and "Couldn't get through" "Trying counts." Today shows "Last 7 days: grounded yourself 3 times · 1 call" under the date (hidden while empty, shown in simple mode too); sample data starts with two Ground me sessions so the line is there to see. The student tried Ground me and a practice call in the browser.
+- 2026-12-07 — The claude.ai link (https://claude.ai/artifact/JBVgUhkHV7tomtb8SnwhXR) republished as version 6 with simple mode, the medication checks and editing, the quick wins and calm moments. The student checked it on claude.ai: sample data shows the calm tally, Ground me adds to it, and "werty" is refused.
 
 ## Built, waiting for the student to try (2026-10-30 to 2026-11-10)
 
@@ -67,7 +68,7 @@ Everything below was built and checked by Claude (62 automated tests, strict typ
 ## Next
 
 1. **A public link for other devices.** The student's group suggested Lumen (2026-11-03). Waiting on the student: what Lumen is, who pays for it, and whether others may use their access. The student declined an Anthropic API key on their own account (see Decisions).
-2. **The claude.ai version:** republished 2026-12-01 (version 5). It's private until shared from the page's Share button. Behind since 2026-12-06: simple mode, the medication checks and editing, and the quick wins aren't in it yet.
+2. **The claude.ai version:** republished 2026-12-07 (version 6) with everything up to calm moments. It's private until shared from the page's Share button. To republish: `npm run build:artifact`, wrap `dist/artifact/got-your-six.html` in claude.ai's page shell as `index.html`, and publish it with the `assets/` files (woff2 fonts only) and `icon-192.png`, replacing the old files.
 3. Act on the rest of the 2026-10-27 classmate feedback (Shamba and Michael tried it on the student's laptop; see Decisions). Points not yet addressed:
    - ~~Plan felt like it "diverts to a scheduler"~~: addressed 2026-11-27 (sending steps stays on Plan, and a routine arrives on Today as one step-by-step item).
    - ~~Shamba asked for a panic button~~: addressed 2026-11-29 ("Ground me / panic? tap here", one tap starts breathing). Shamba also wanted the colours for symptoms changed (left as they are: nobody knew what Shamba meant, and the student likes the current colours).
