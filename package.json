@@ -9,7 +9,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build --outDir dist/web --emptyOutDir",
     "build:artifact": "tsc --noEmit && vite build --base=./ --outDir=dist/artifact && node scripts/make-artifact-page.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",

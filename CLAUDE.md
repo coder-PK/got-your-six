@@ -31,7 +31,7 @@ If the **Project** section below is still empty, this is the first session. Befo
 <!-- Fill this in during the first session, and keep it current. -->
 
 - **Vision:** Got Your Six is a daily-life companion for people with PTSD from a traumatic event who find ordinary tasks hard. It has medication reminders and a task list, step-by-step "playbooks" for things that are hard to start (the store, appointments, phone calls, sleep), a "Ground me" calming screen that works offline, a Care tab that writes the opening line for a call to a clinician, and a Claude chat that can add tasks or medications and open those tools. It began as the student's claude.ai prototype (https://claude.ai/artifact/LSBfv4XkRTe3UF8L7yC11R). It is for people in general with PTSD, not only veterans; VA resources are optional extras.
-- **Platform:** Web app (installable PWA), built with Vite and TypeScript. The Claude chat goes through a small serverless function (Vercel) so the API key never reaches the browser. All user data stays in the browser's localStorage.
+- **Platform:** Web app (installable PWA), built with Vite and TypeScript, public at https://got-your-six.netlify.app/ (Netlify, static files only). Talk runs on each person's own free Lumen key (the University of Illinois's AI service), sent from the browser straight to Lumen; the claude.ai version runs Talk on the visitor's own Claude account, and a Windows app (Electron) also exists. All user data stays on the device (the browser's localStorage).
 - **Current milestone:** A classmate opens a link, taps "Try with sample data", and can use all four tabs (Today, Talk, Plan, Care) and Ground me without being told how.
 
 ## Keeping PLAN.md

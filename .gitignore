@@ -11,7 +11,7 @@ node_modules/
 dist/
 .env
 .env.local
-.vercel/
+.netlify/
 xcuserdata/
 DerivedData/
 __pycache__/

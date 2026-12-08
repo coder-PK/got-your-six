@@ -1,0 +1,8 @@
+# Response headers for Netlify. The service worker is never cached, so a new version reaches
+# people the next time they open the app.
+/sw.js
+  Cache-Control: no-cache
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer

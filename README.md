@@ -30,7 +30,7 @@ Open the address it prints (usually http://localhost:5173). For Talk, paste your
 ```bash
 npm test          # unit tests (crisis detection, signals, backups, PIN, reminders, Talk on Lumen)
 npm run typecheck # TypeScript, strict
-npm run build     # typecheck + production build into dist/
+npm run build     # typecheck + the website's production build, into dist/web/
 ```
 
 ## Windows app
@@ -53,12 +53,14 @@ The installer is not signed, so the first time someone runs it Windows shows "Wi
 
 Never commit the `release/` folder (git ignores it). Share the installer from the repository's Releases page or a file link instead.
 
-## Deploy (Vercel)
+## Deploy (Netlify)
 
-The website is plain static files: Talk talks to Lumen straight from the browser (Lumen allows that), so there is no server and nothing secret to configure.
+The website is plain static files: Talk talks to Lumen straight from the browser (Lumen allows that), so there is no server and nothing secret to configure. (Vercel's free plan can't deploy a private repository owned by a GitHub organization, which this one is, so it's on Netlify instead.)
 
-1. Sign in at [vercel.com](https://vercel.com) with GitHub and import this repository. The Vite settings are detected automatically.
-2. Deploy. Every push to `main` redeploys.
+1. `npm run build`.
+2. Sign in at [app.netlify.com](https://app.netlify.com) and drag the `dist/web` folder onto the deploy area. The first time this creates the site; after that, drag it onto the site's **Deploys** page to update it.
+
+`public/_headers` sets the few response headers the site needs (the service worker is never cached, so updates reach people).
 
 ## How it's built
 
