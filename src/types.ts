@@ -90,6 +90,8 @@ export interface Settings {
   lockMinutes: number;
   welcomed: boolean;
   hideGettingStarted: boolean;
+  /** "Not now" on Today's card about putting the app on the home screen (Setup still has it). */
+  hideInstallTip: boolean;
   triedGround: boolean;
   /** Confetti and a kind message when a dose is taken or a task is finished. */
   celebrations: boolean;

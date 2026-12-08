@@ -79,7 +79,7 @@ function render(size) {
   return rgb;
 }
 
-for (const size of [192, 512]) {
+for (const size of [180, 192, 512]) {
   writeFileSync(
     new URL(`../public/icon-${size}.png`, import.meta.url),
     encodePng(size, render(size)),

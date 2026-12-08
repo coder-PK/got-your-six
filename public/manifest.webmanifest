@@ -2,6 +2,7 @@
   "name": "Got Your Six",
   "short_name": "Got Your Six",
   "description": "A daily-life companion for people with PTSD: medication reminders, step-by-step plans, grounding, and a path to a real clinician.",
+  "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

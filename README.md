@@ -58,7 +58,7 @@ Never commit the `release/` folder (git ignores it). Share the installer from th
 The website is plain static files: Talk talks to Lumen straight from the browser (Lumen allows that), so there is no server and nothing secret to configure. (Vercel's free plan can't deploy a private repository owned by a GitHub organization, which this one is, so it's on Netlify instead.)
 
 1. `npm run build`.
-2. Sign in at [app.netlify.com](https://app.netlify.com) and drag the `dist/web` folder onto the deploy area. The first time this creates the site; after that, drag it onto the site's **Deploys** page to update it.
+2. Sign in at [app.netlify.com](https://app.netlify.com) and drag the `dist/web` folder onto the deploy area. The first time this creates the site; after that, open the site and drag the `web` folder itself (the file picker only takes loose files) onto **Drop new files**, check it lists about 23 files, and click **Publish new version**.
 
 `public/_headers` sets the few response headers the site needs (the service worker is never cached, so updates reach people).
 

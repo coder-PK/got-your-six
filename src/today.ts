@@ -5,6 +5,7 @@ import { celebrate, MESSAGES, pickMessage } from "./celebrate.js";
 import { $, $$, CHECK_ICON, el } from "./dom.js";
 import { openAddNote, openAddTask, openMedForm } from "./forms.js";
 import { openGround, walkSteps } from "./ground.js";
+import { installCard } from "./install.js";
 import { allDosesTaken, doseOccurrence, doseTiming, isDoseTaken, medStreak } from "./medStatus.js";
 import { show } from "./nav.js";
 import { leaveSampleData, loadSampleData } from "./onboarding.js";
@@ -620,6 +621,9 @@ function renderNotices(): void {
     );
     slot.appendChild(warn);
   }
+
+  const install = installCard();
+  if (install) slot.appendChild(install);
 
   if (state.sample) {
     const banner = el("div", "banner");

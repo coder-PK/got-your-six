@@ -14,6 +14,7 @@ import { Signals } from "./signals.js";
 import { refreshSignalsUi } from "./signalsUi.js";
 import { eraseAll, replaceState, save, state } from "./store.js";
 import { setSimpleMode } from "./simpleMode.js";
+import { installSection } from "./install.js";
 import { talkSetupSection } from "./talkSetup.js";
 import { applyTheme } from "./theme.js";
 import { toast } from "./toast.js";
@@ -486,6 +487,9 @@ export function openSetup(): void {
       ),
     );
     sheet.appendChild(watch);
+
+    const install = installSection();
+    if (install) sheet.appendChild(install);
 
     const talk = talkSetupSection();
     if (talk) sheet.appendChild(talk);

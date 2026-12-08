@@ -1134,11 +1134,25 @@ label.sw .d {
   margin-left: auto;
   margin-right: auto;
 }
-.talk-steps {
+.talk-steps,
+.install-steps {
   margin: 10px 0 0;
   padding-left: 22px;
   font-size: 14.5px;
   line-height: 1.55;
+}
+.install-steps {
+  margin-bottom: 8px;
+}
+/* Safari's Share button, drawn inline so the step shows exactly what to tap. */
+.share-icon {
+  width: 1.15em;
+  height: 1.15em;
+  vertical-align: -0.2em;
+  color: var(--accent);
+}
+.install-card .btn.primary {
+  margin: 4px 0 8px;
 }
 .talk-steps a {
   color: var(--accent);
