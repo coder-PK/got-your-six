@@ -12,6 +12,7 @@ import { state } from "./store.js";
 const page = readFileSync("index.html", "utf8");
 const body = /<body>([\s\S]*)<\/body>/.exec(page)?.[1] ?? "";
 const GOOD_KEY = `sk-ant-api03-${"a1B2_c3-".repeat(6)}`;
+const LUMEN_KEY = `sk_${"Q7r-t9Z_".repeat(5)}x1y`;
 
 const talk = () => document.querySelector("#view-talk")?.textContent ?? "";
 const composerHidden = () =>
@@ -102,7 +103,7 @@ describe("Talk in the Windows app with nothing set up", () => {
     pretendDesktop({ hasKey: false, usesClaudeAi: false });
     startApp();
     await vi.waitFor(() => expect(talk()).toContain("Set up Talk"));
-    expect(button("#view-talk", "I don't have an API key")).toBeDefined();
+    expect(button("#view-talk", "I'm not at Illinois and don't have a key")).toBeDefined();
     expect(composerHidden()).toBe(true);
   });
 
@@ -111,7 +112,7 @@ describe("Talk in the Windows app with nothing set up", () => {
     startApp();
     await vi.waitFor(() => expect(talk()).toContain("Set up Talk"));
     typeKey("my password");
-    expect(talk()).toContain("doesn't look like an Anthropic API key");
+    expect(talk()).toContain("doesn't look like a key");
     expect(bridge.saveApiKey).not.toHaveBeenCalled();
   });
 
@@ -131,15 +132,15 @@ describe("Talk in the Windows app with nothing set up", () => {
     startApp();
     await vi.waitFor(() => expect(talk()).toContain("Set up Talk"));
     typeKey(GOOD_KEY);
-    await vi.waitFor(() => expect(talk()).toContain("Anthropic didn't accept that key"));
+    await vi.waitFor(() => expect(talk()).toContain("That key wasn't accepted"));
     expect(composerHidden()).toBe(true);
   });
 
-  it('"I don\'t have an API key" opens claude.ai and remembers the choice', async () => {
+  it("\"I'm not at Illinois and don't have a key\" opens claude.ai and remembers the choice", async () => {
     const bridge = pretendDesktop({ hasKey: false, usesClaudeAi: false });
     startApp();
     await vi.waitFor(() => expect(talk()).toContain("Set up Talk"));
-    button("#view-talk", "I don't have an API key")!.click();
+    button("#view-talk", "I'm not at Illinois and don't have a key")!.click();
     await vi.waitFor(() => expect(talk()).toContain("Talk opens on claude.ai"));
     expect(bridge.useClaudeAi).toHaveBeenCalled();
     expect(bridge.openClaudeAi).toHaveBeenCalledTimes(1);
@@ -147,7 +148,7 @@ describe("Talk in the Windows app with nothing set up", () => {
     button("#view-talk", "Open Talk on claude.ai")!.click();
     expect(bridge.openClaudeAi).toHaveBeenCalledTimes(2);
 
-    button("#view-talk", "I have an API key now")!.click();
+    button("#view-talk", "I have a key now")!.click();
     await vi.waitFor(() => expect(talk()).toContain("Set up Talk"));
     expect(bridge.forgetTalkSetup).toHaveBeenCalled();
   });
@@ -157,6 +158,67 @@ describe("Talk in the Windows app with nothing set up", () => {
     startApp();
     await vi.waitFor(() => expect(talk()).toContain("Talk opens on claude.ai"));
     expect(composerHidden()).toBe(true);
+  });
+});
+
+describe("Talk in the Windows app with a Lumen key", () => {
+  it("offers Lumen first, with a link to get a key", async () => {
+    pretendDesktop({ hasKey: false, usesClaudeAi: false });
+    startApp();
+    await vi.waitFor(() => expect(talk()).toContain("Set up Talk"));
+    expect(talk()).toContain("free with your NetID");
+    const link = document.querySelector<HTMLAnchorElement>("#view-talk .talk-steps a");
+    expect(link?.href).toBe("https://lumen.ncsa.illinois.edu/");
+    expect(link?.target).toBe("_blank");
+  });
+
+  it("saves a Lumen key and says Talk now goes to Lumen", async () => {
+    const bridge = pretendDesktop({ hasKey: false, usesClaudeAi: false });
+    startApp();
+    await vi.waitFor(() => expect(talk()).toContain("Set up Talk"));
+    typeKey(LUMEN_KEY);
+    await vi.waitFor(() => expect(talk()).toContain("Tap one to try it"));
+    expect(bridge.saveApiKey).toHaveBeenCalledWith(LUMEN_KEY);
+    expect(document.querySelector("#chatFoot")?.textContent).toContain("sent to Lumen");
+  });
+
+  it("catches a key pasted twice before sending it anywhere", async () => {
+    const bridge = pretendDesktop({ hasKey: false, usesClaudeAi: false });
+    startApp();
+    await vi.waitFor(() => expect(talk()).toContain("Set up Talk"));
+    typeKey(LUMEN_KEY + LUMEN_KEY);
+    expect(talk()).toContain("pasted more than once");
+    expect(bridge.saveApiKey).not.toHaveBeenCalled();
+  });
+
+  it("points to the Lumen profile when the saved key stops working", async () => {
+    const bridge = pretendDesktop({ hasKey: true, keyFrom: "lumen", usesClaudeAi: false });
+    bridge.chat.mockResolvedValue({ status: 503, body: { error: "not_configured" } });
+    startApp();
+    await settle();
+    document.querySelector<HTMLTextAreaElement>("#chatBox")!.value = "hello";
+    document.querySelector<HTMLButtonElement>("#sendBtn")!.click();
+    await vi.waitFor(() => expect(talk()).toContain("Lumen didn't accept your key"));
+  });
+
+  it("explains that the free allowance refills when it runs out", async () => {
+    const bridge = pretendDesktop({ hasKey: true, keyFrom: "lumen", usesClaudeAi: false });
+    bridge.chat.mockResolvedValue({ status: 429, body: { error: "rate_limited" } });
+    startApp();
+    await settle();
+    document.querySelector<HTMLTextAreaElement>("#chatBox")!.value = "hello";
+    document.querySelector<HTMLButtonElement>("#sendBtn")!.click();
+    await vi.waitFor(() => expect(talk()).toContain("refills every hour"));
+  });
+
+  it("Setup names Lumen as the key in use", async () => {
+    pretendDesktop({ hasKey: true, keyFrom: "lumen", usesClaudeAi: false });
+    startApp();
+    await settle();
+    openSetup();
+    expect(document.querySelector("#sheet")?.textContent).toContain(
+      "Talk uses your Lumen (University of Illinois) key",
+    );
   });
 });
 
@@ -195,7 +257,7 @@ describe("Talk in the Windows app with a key saved", () => {
     await settle();
     expect(composerHidden()).toBe(false);
     openSetup();
-    button("#sheet", "Remove my API key")!.click();
+    button("#sheet", "Remove my key")!.click();
     await vi.waitFor(() => expect(button("#sheet", "Set up Talk")).toBeDefined());
     expect(bridge.forgetTalkSetup).toHaveBeenCalled();
     expect(composerHidden()).toBe(true);

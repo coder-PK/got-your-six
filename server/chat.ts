@@ -7,6 +7,7 @@ import {
   type ChatResponseBody,
   type ChatTurn,
 } from "../shared/protocol.js";
+import { askLumen } from "./lumen.js";
 import { CRISIS_NOTE, RULES, TOOLS } from "./prompt.js";
 
 export const DEFAULT_MODEL = "claude-opus-5-5";
@@ -20,7 +21,12 @@ const RATE_LIMIT_REQUESTS = 60;
 const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
 
 export interface ChatDeps {
+  /** An Anthropic API key: Talk runs on Claude. */
   apiKey?: string;
+  /** A Lumen key (server/lumen.ts) instead: Talk runs on the University of Illinois's models. */
+  lumenKey?: string;
+  /** Replaced in tests so no network call is made to Lumen. */
+  fetchLumen?: typeof fetch;
   model?: string;
   now?: () => number;
   /** Replaced in tests so no network call is made. */
@@ -166,6 +172,11 @@ function defaultCreateMessage(apiKey: string): NonNullable<ChatDeps["createMessa
   return (params) => client.messages.create(params);
 }
 
+const LUMEN_FAILURE_STATUS: Partial<Record<ChatErrorBody["error"], number>> = {
+  not_configured: 503,
+  rate_limited: 429,
+};
+
 export async function handleChat(
   input: unknown,
   clientId: string,
@@ -178,21 +189,32 @@ export async function handleChat(
 
   const createMessage =
     deps.createMessage ?? (deps.apiKey ? defaultCreateMessage(deps.apiKey) : null);
-  if (!createMessage) return failure(503, "not_configured");
+  if (!createMessage && !deps.lumenKey) return failure(503, "not_configured");
 
   if (isRateLimited(clientId, nowMs)) return failure(429, "rate_limited");
+
+  const appState = [
+    "Current app state (do not read this back verbatim; use it only when relevant):",
+    request.context || "(none shared)",
+    ...(request.crisis ? ["", CRISIS_NOTE] : []),
+  ].join("\n");
+
+  if (deps.lumenKey) {
+    const result = await askLumen(
+      deps.lumenKey,
+      `${RULES}\n\n${appState}`,
+      request.messages,
+      deps.fetchLumen,
+    );
+    if (result.ok) return { status: 200, body: result.body };
+    return failure(LUMEN_FAILURE_STATUS[result.error] ?? 502, result.error);
+  }
+  if (!createMessage) return failure(503, "not_configured");
 
   const model = deps.model || DEFAULT_MODEL;
   const system: Anthropic.TextBlockParam[] = [
     { type: "text", text: RULES },
-    {
-      type: "text",
-      text: [
-        "Current app state (do not read this back verbatim; use it only when relevant):",
-        request.context || "(none shared)",
-        ...(request.crisis ? ["", CRISIS_NOTE] : []),
-      ].join("\n"),
-    },
+    { type: "text", text: appState },
   ];
 
   try {

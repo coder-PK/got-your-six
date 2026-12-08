@@ -1134,6 +1134,15 @@ label.sw .d {
   margin-left: auto;
   margin-right: auto;
 }
+.talk-steps {
+  margin: 10px 0 0;
+  padding-left: 22px;
+  font-size: 14.5px;
+  line-height: 1.55;
+}
+.talk-steps a {
+  color: var(--accent);
+}
 
 /* ---------- care ---------- */
 .ladder {

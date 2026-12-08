@@ -1,9 +1,17 @@
 /**
  * Talk in the Windows app. There's no claude.ai account to borrow there, so Talk uses the
- * person's own Anthropic API key, or, if they say they don't have one, sends them to the
- * claude.ai version in their browser. On the website and on claude.ai none of this shows.
+ * person's own key: first choice a free Lumen key from the University of Illinois (any NetID),
+ * or an Anthropic API key in the same box. Without either, it sends them to the claude.ai
+ * version in their browser. On the website and on claude.ai none of this shows.
  */
-import { looksLikeApiKey, type SaveKeyProblem, type TalkSetup } from "../shared/desktop.js";
+import {
+  keyService,
+  LUMEN_URL,
+  pastedMoreThanOnce,
+  type KeyService,
+  type SaveKeyProblem,
+  type TalkSetup,
+} from "../shared/desktop.js";
 import { desktopApp } from "./desktop.js";
 import { el } from "./dom.js";
 import { show } from "./nav.js";
@@ -36,13 +44,36 @@ export function talkReady(): boolean {
   return !desktopApp() || setup?.hasKey === true;
 }
 
+/** Which service the saved key is for, or null when none is saved (or outside the Windows app). */
+export function talkKeyService(): KeyService | null {
+  return setup?.hasKey ? (setup.keyFrom ?? "anthropic") : null;
+}
+
 const KEY_PROBLEMS: Record<SaveKeyProblem, string> = {
-  format: "That doesn't look like an Anthropic API key. Keys start with sk-ant-.",
-  rejected: "Anthropic didn't accept that key. Check that you copied all of it, or make a new one.",
+  format:
+    "That doesn't look like a key. Lumen keys start with sk_ (Anthropic keys with sk-ant-). Copy it again from your Lumen profile.",
+  twice:
+    "It looks like the key was pasted more than once. Clear the box, then paste it a single time.",
+  rejected:
+    "That key wasn't accepted. Check that you copied all of it, or make a new one on your profile.",
   unchecked:
-    "Couldn't reach Anthropic to check the key. Check your internet connection and try again.",
+    "Couldn't reach the service to check the key. Check your internet connection and try again.",
   storage: "This computer couldn't store the key safely, so it wasn't saved.",
 };
+
+const SERVICE_NAMES: Record<KeyService, string> = {
+  lumen: "Lumen (University of Illinois)",
+  anthropic: "Anthropic",
+};
+
+/** A link that opens in the person's web browser (the Windows app sends https links there). */
+function outsideLink(text: string, href: string): HTMLAnchorElement {
+  const link = el("a", undefined, text);
+  link.href = href;
+  link.target = "_blank";
+  link.rel = "noopener";
+  return link;
+}
 
 async function chooseClaudeAi(): Promise<void> {
   const desktop = desktopApp();
@@ -65,15 +96,28 @@ function keyForm(): HTMLElement {
     el(
       "p",
       "sub",
-      "On this computer, Talk uses your own Anthropic API key. Replies are charged to your Anthropic account, never to whoever made this app.",
+      "Talk needs a key to write replies. At the University of Illinois you can get one free with your NetID, from the university's AI service, Lumen.",
     ),
   );
+  const steps = el("ol", "talk-steps");
+  const signIn = el("li");
+  signIn.append(
+    "Sign in at ",
+    outsideLink("lumen.ncsa.illinois.edu", LUMEN_URL),
+    " with your NetID.",
+  );
+  steps.append(
+    signIn,
+    el("li", undefined, "Open your profile and create an API key."),
+    el("li", undefined, "Copy it and paste it below, once."),
+  );
+  card.appendChild(steps);
   const input = el("input", "field");
   input.type = "password";
-  input.placeholder = "sk-ant-…";
+  input.placeholder = "sk_…";
   input.autocomplete = "off";
   input.spellcheck = false;
-  input.setAttribute("aria-label", "Your Anthropic API key");
+  input.setAttribute("aria-label", "Your Lumen API key");
   const problem = el("p", "form-error hide");
   const saveButton = el("button", "btn primary wide", "Save key");
   saveButton.style.marginTop = "10px";
@@ -92,7 +136,12 @@ function keyForm(): HTMLElement {
     const desktop = desktopApp();
     if (!desktop) return;
     const key = input.value.trim();
-    if (!looksLikeApiKey(key)) {
+    if (pastedMoreThanOnce(key)) {
+      showProblem("twice");
+      return;
+    }
+    const service = keyService(key);
+    if (!service) {
       showProblem("format");
       return;
     }
@@ -108,15 +157,15 @@ function keyForm(): HTMLElement {
       return;
     }
     input.value = "";
-    toast("Key saved. Talk is ready.");
-    changed({ hasKey: true, usesClaudeAi: false });
+    toast(`${service === "lumen" ? "Lumen key" : "Key"} saved. Talk is ready.`);
+    changed({ hasKey: true, keyFrom: service, usesClaudeAi: false });
   };
   saveButton.onclick = () => void save();
   input.addEventListener("keydown", (event) => {
     if (event.key === "Enter") void save();
   });
 
-  const noKey = el("button", "link-btn", "I don't have an API key");
+  const noKey = el("button", "link-btn", "I'm not at Illinois and don't have a key");
   noKey.style.marginTop = "12px";
   noKey.onclick = () => void chooseClaudeAi();
 
@@ -125,7 +174,7 @@ function keyForm(): HTMLElement {
     el(
       "p",
       "foot",
-      "You can make a key at console.anthropic.com. It's stored encrypted on this computer and only ever sent to Anthropic.",
+      "With a Lumen key, your messages go to the University of Illinois's Lumen service (run by NCSA on campus), using your NetID's free allowance. The university can see how much you use it. An Anthropic API key (starts with sk-ant-) works in the same box and is charged to your Anthropic account. Either way the key is stored encrypted on this computer and only sent to its own service, never to whoever made this app.",
     ),
   );
   return card;
@@ -138,7 +187,7 @@ function claudeAiCard(): HTMLElement {
     el(
       "p",
       "sub",
-      "Without an API key, Talk runs on your own Claude account in the claude.ai version of Got Your Six. It opens in your web browser and keeps its own data, separate from this app.",
+      "Without a key, Talk runs on your own Claude account in the claude.ai version of Got Your Six. It opens in your web browser and keeps its own data, separate from this app.",
     ),
   );
   const open = el("button", "btn primary wide", "Open Talk on claude.ai");
@@ -146,7 +195,7 @@ function claudeAiCard(): HTMLElement {
     toast("Opening claude.ai in your web browser.");
     void desktopApp()?.openClaudeAi();
   };
-  const haveKey = el("button", "link-btn", "I have an API key now");
+  const haveKey = el("button", "link-btn", "I have a key now");
   haveKey.style.marginTop = "12px";
   haveKey.onclick = () => void startOver();
   card.append(open, haveKey);
@@ -177,11 +226,11 @@ export function talkSetupSection(): HTMLElement | null {
     const current = setup ?? NOT_SET_UP;
     const [text, label] = current.hasKey
       ? [
-          "Talk uses your Anthropic API key, stored encrypted on this computer.",
-          "Remove my API key",
+          `Talk uses your ${SERVICE_NAMES[current.keyFrom ?? "anthropic"]} key, stored encrypted on this computer.`,
+          "Remove my key",
         ]
       : current.usesClaudeAi
-        ? ["Talk opens the claude.ai version in your web browser.", "Use an API key instead"]
+        ? ["Talk opens the claude.ai version in your web browser.", "Use a key instead"]
         : ["Talk isn't set up yet.", "Set up Talk"];
     wrap.appendChild(el("p", "sub", text));
     const button = el("button", "btn small ghost", label);
@@ -189,7 +238,7 @@ export function talkSetupSection(): HTMLElement | null {
     button.onclick = async () => {
       if (current.hasKey) {
         await startOver();
-        toast("API key removed. Talk will ask for one again.");
+        toast("Key removed. Talk will ask for one again.");
         draw();
         return;
       }

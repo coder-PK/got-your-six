@@ -6,6 +6,7 @@ import type {
   ChatResponseBody,
   ChatTurn,
 } from "../shared/protocol.js";
+import type { KeyService } from "../shared/desktop.js";
 import { CRISIS_NOTE, RULES, TOOLS } from "../server/prompt.js";
 import { buildHistory } from "./chatHistory.js";
 import { runTool } from "./chatTools.js";
@@ -19,7 +20,13 @@ import { Signals } from "./signals.js";
 import { fmtTime } from "./time.js";
 import { isDoseTaken } from "./medStatus.js";
 import { save, state } from "./store.js";
-import { loadTalkSetup, onTalkSetupChange, renderTalkSetup, talkReady } from "./talkSetup.js";
+import {
+  loadTalkSetup,
+  onTalkSetupChange,
+  renderTalkSetup,
+  talkKeyService,
+  talkReady,
+} from "./talkSetup.js";
 import {
   viewerSample,
   type ViewerSample,
@@ -298,12 +305,23 @@ const FAILURE_NOTES: Record<FailureCode, string> = {
     "I can't answer that one. If things are hard right now, the Ground me button is at the bottom.",
 };
 
-/** In the Windows app, "not configured" means Anthropic stopped accepting the saved key. */
-const DESKTOP_KEY_FAILED =
-  "Anthropic didn't accept your API key. You can change it in Setup, under Talk on this computer, or use Talk on claude.ai instead. Everything else in the app still works.";
+/** In the Windows app, "not configured" means the service stopped accepting the saved key. */
+const DESKTOP_KEY_FAILED: Record<KeyService, string> = {
+  anthropic:
+    "Anthropic didn't accept your API key. You can change it in Setup, under Talk on this computer, or use Talk on claude.ai instead. Everything else in the app still works.",
+  lumen:
+    "Lumen didn't accept your key. It may have been deleted on your Lumen profile: make a new one there and paste it in Setup, under Talk on this computer. Everything else in the app still works.",
+};
+
+/** On Lumen, "too many" usually means the hour's free coins ran out; they refill within the hour. */
+const LUMEN_RATE_LIMITED =
+  "That's as much as Lumen allows for now; its free allowance refills every hour. Everything else in the app still works.";
 
 function failureNote(code: FailureCode): string {
-  return code === "not_configured" && desktopApp() ? DESKTOP_KEY_FAILED : FAILURE_NOTES[code];
+  const service = talkKeyService();
+  if (code === "not_configured" && desktopApp()) return DESKTOP_KEY_FAILED[service ?? "anthropic"];
+  if (code === "rate_limited" && service === "lumen") return LUMEN_RATE_LIMITED;
+  return FAILURE_NOTES[code];
 }
 
 /* ---------- the Talk tab ---------- */
@@ -372,17 +390,20 @@ function renderChatHistory(): void {
 }
 
 function setChatFoot(): void {
+  const lumen = talkKeyService() === "lumen";
   const route = viewerClaude
     ? "What you type here is sent to Claude, an AI made by Anthropic, using your own Claude account, to write a reply. It isn't sent to whoever made this app. "
-    : desktopApp()
-      ? "What you type here is sent to Claude, an AI made by Anthropic, using your own API key, to write a reply. It isn't sent to whoever made this app. "
-      : "What you type here is sent to Claude, an AI made by Anthropic, through this app's server to write a reply. This app's server doesn't store it. ";
+    : lumen
+      ? "What you type here is sent to Lumen, the University of Illinois's AI service, using your own key, to write a reply. It isn't sent to whoever made this app. "
+      : desktopApp()
+        ? "What you type here is sent to Claude, an AI made by Anthropic, using your own API key, to write a reply. It isn't sent to whoever made this app. "
+        : "What you type here is sent to Claude, an AI made by Anthropic, through this app's server to write a reply. This app's server doesn't store it. ";
   $("#chatFoot").textContent =
     route +
     (state.settings.shareWithChat
       ? "A short summary of your medications, tasks and care team goes along so replies can be specific; you can turn that off in Setup. "
       : "Your medications and tasks are not shared (Setup). ") +
-    "Claude can be wrong and can't give medical advice. Ground me and everything else here work without a connection.";
+    `${lumen ? "It" : "Claude"} can be wrong and can't give medical advice. Ground me and everything else here work without a connection.`;
 }
 
 function noteTypingBehavior(box: HTMLTextAreaElement): void {
@@ -503,7 +524,10 @@ export function initChat(): void {
     viewerClaude = sample;
     setChatFoot();
   });
-  onTalkSetupChange(renderChatHistory);
+  onTalkSetupChange(() => {
+    renderChatHistory();
+    setChatFoot();
+  });
   void loadTalkSetup();
   onViewShown("talk", () => {
     setChatFoot();

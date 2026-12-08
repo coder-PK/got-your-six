@@ -1,6 +1,7 @@
 // The Windows app: one window showing the same app as the website, plus Talk on the
-// person's own Anthropic API key. The key is checked with Anthropic, stored encrypted with
-// Windows' own protection (safeStorage), and only ever used here, never handed to the page.
+// person's own key: a free University of Illinois Lumen key, or an Anthropic API key. The key
+// is checked with its service, stored encrypted with Windows' own protection (safeStorage), and
+// only ever used here, never handed to the page.
 import Anthropic from "@anthropic-ai/sdk";
 import {
   app,
@@ -16,9 +17,12 @@ import {
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { handleChat } from "../server/chat.js";
+import { checkLumenKey } from "../server/lumen.js";
 import {
-  looksLikeApiKey,
+  keyService,
+  pastedMoreThanOnce,
   TALK_ON_CLAUDE_AI_URL,
+  type KeyService,
   type SaveKeyResult,
   type StartWithWindows,
   type TalkSetup,
@@ -48,11 +52,17 @@ async function usesClaudeAi(): Promise<boolean> {
 }
 
 async function talkSetup(): Promise<TalkSetup> {
-  return { hasKey: (await readKey()) !== null, usesClaudeAi: await usesClaudeAi() };
+  const key = await readKey();
+  const keyFrom = key === null ? null : keyService(key);
+  return {
+    hasKey: key !== null,
+    ...(keyFrom ? { keyFrom } : {}),
+    usesClaudeAi: await usesClaudeAi(),
+  };
 }
 
 /** Listing models costs nothing, so it's a free way to ask Anthropic whether a key works. */
-async function checkKey(key: string): Promise<SaveKeyResult> {
+async function checkAnthropicKey(key: string): Promise<SaveKeyResult> {
   try {
     await new Anthropic({ apiKey: key, timeout: 15_000 }).models.list({ limit: 1 });
     return { ok: true };
@@ -66,11 +76,20 @@ async function checkKey(key: string): Promise<SaveKeyResult> {
   }
 }
 
+async function checkKey(key: string, service: KeyService): Promise<SaveKeyResult> {
+  if (service === "anthropic") return checkAnthropicKey(key);
+  const checked = await checkLumenKey(key);
+  return checked === "ok" ? { ok: true } : { ok: false, problem: checked };
+}
+
+/** Saves an Anthropic or a Lumen key; which one is told apart by how the key starts. */
 async function saveKey(raw: unknown): Promise<SaveKeyResult> {
   const key = typeof raw === "string" ? raw.trim() : "";
-  if (!looksLikeApiKey(key)) return { ok: false, problem: "format" };
+  if (pastedMoreThanOnce(key)) return { ok: false, problem: "twice" };
+  const service = keyService(key);
+  if (!service) return { ok: false, problem: "format" };
   if (!safeStorage.isEncryptionAvailable()) return { ok: false, problem: "storage" };
-  const checked = await checkKey(key);
+  const checked = await checkKey(key, service);
   if (!checked.ok) return checked;
   await writeFile(keyFile(), safeStorage.encryptString(key));
   await rm(choiceFile(), { force: true });
@@ -90,9 +109,11 @@ ipcMain.handle("talk:use-claude-ai", async () => {
 ipcMain.handle("talk:forget", () => forgetTalkSetup());
 ipcMain.handle("talk:open-claude-ai", () => shell.openExternal(TALK_ON_CLAUDE_AI_URL));
 // handleChat checks the request's shape and size before anything is sent, as on the website.
-ipcMain.handle("talk:chat", async (_event, body: unknown) =>
-  handleChat(body, "desktop", { apiKey: (await readKey()) ?? undefined }),
-);
+ipcMain.handle("talk:chat", async (_event, body: unknown) => {
+  const key = (await readKey()) ?? undefined;
+  const lumen = key !== undefined && keyService(key) === "lumen";
+  return handleChat(body, "desktop", lumen ? { lumenKey: key } : { apiKey: key });
+});
 
 /* ---------- starting with Windows ---------- */
 
