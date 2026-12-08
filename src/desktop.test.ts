@@ -322,12 +322,3 @@ describe("starting with Windows", () => {
     expect(startSwitch()).toBeUndefined();
   });
 });
-
-describe("Talk on the website is unchanged", () => {
-  it("shows the welcome and the message box, with no API key form", () => {
-    startApp();
-    expect(talk()).toContain("Tap one to try it");
-    expect(talk()).not.toContain("Set up Talk");
-    expect(composerHidden()).toBe(false);
-  });
-});

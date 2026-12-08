@@ -34,6 +34,20 @@ export const RULES = [
 export const CRISIS_NOTE =
   "IMPORTANT: the user's last message contains language about suicide or not wanting to be alive. The app has already put the crisis lines on screen (988 by call or text; veterans press 1). Reply in under 60 words: take it seriously, do not lecture, do not ask assessment questions, do not mention methods. Encourage them to use the line that is on screen or to call someone they trust, and make clear you are still here.";
 
+/** What the app tells the model about the person's day, plus the crisis note when it applies. */
+export function appStateText(context: string, crisis: boolean): string {
+  return [
+    "Current app state (do not read this back verbatim; use it only when relevant):",
+    context || "(none shared)",
+    ...(crisis ? ["", CRISIS_NOTE] : []),
+  ].join("\n");
+}
+
+/** The whole set of instructions as one text, for services (Lumen) that take a single system message. */
+export function systemPromptText(context: string, crisis: boolean): string {
+  return `${RULES}\n\n${appStateText(context, crisis)}`;
+}
+
 export const TOOLS: Anthropic.Tool[] = [
   {
     name: "add_task",

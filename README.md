@@ -3,7 +3,7 @@
 A daily-life companion for people with PTSD who find ordinary tasks hard. It's a web app you can install to a phone's home screen.
 
 - **Today**: medications (with a due-now card), a task list, a quick check-in, and notes to your future self.
-- **Talk**: a chat with Claude that can add tasks and medications, open the call screen, or open the grounding tools.
+- **Talk**: a chat that can add tasks and medications, open the call screen, or open the grounding tools. It runs on the person's own free key from Lumen, the University of Illinois's AI service, or on Claude in the claude.ai version.
 - **Plan**: hard situations (the store, an appointment, a phone call, sleep, getting out the door, crowds) cut into small steps.
 - **Care**: picks the reason you need to call a clinician, writes the opening sentence, and puts your name, date of birth and medication list on screen before you dial.
 - **Ground me**: breathing, five senses, orienting, muscle release and "change the room". Works with no connection.
@@ -12,7 +12,7 @@ It is a self-management tool, not treatment, not medical advice, and not a crisi
 
 ## Privacy
 
-Everything you enter is stored in your browser (`localStorage`) on your device. The one thing that leaves it is what you type in **Talk**: those messages go to Claude through this app's server function, which does not store them. A short summary of medications, tasks and care team goes along unless the person turns that off in Setup. An optional PIN screen covers the app, but it is a privacy cover, not encryption.
+Everything you enter is stored in your browser (`localStorage`) on your device. The one thing that leaves it is what you type in **Talk**: those messages go from the browser straight to Lumen (with the person's own key, kept in that browser apart from the app's data, so never in a backup), or to Claude in the claude.ai version. This app has no server of its own. A short summary of medications, tasks and care team goes along unless the person turns that off in Setup. An optional PIN screen covers the app, but it is a privacy cover, not encryption.
 
 ## Run it on your computer
 
@@ -23,16 +23,12 @@ npm install
 npm run dev
 ```
 
-Open the address it prints (usually http://localhost:5173). Everything works except Talk's real replies until you add an API key:
-
-1. Copy `.env.example` to `.env.local`.
-2. Put your Anthropic API key after `ANTHROPIC_API_KEY=`. Never commit this file (git already ignores it).
-3. Restart `npm run dev`.
+Open the address it prints (usually http://localhost:5173). For Talk, paste your own Lumen key in the Talk tab (sign in at lumen.ncsa.illinois.edu with a NetID and create one on your profile).
 
 ## Test
 
 ```bash
-npm test          # unit tests (crisis detection, signals, backups, PIN, reminders, chat server)
+npm test          # unit tests (crisis detection, signals, backups, PIN, reminders, Talk on Lumen)
 npm run typecheck # TypeScript, strict
 npm run build     # typecheck + production build into dist/
 ```
@@ -59,20 +55,17 @@ Never commit the `release/` folder (git ignores it). Share the installer from th
 
 ## Deploy (Vercel)
 
-The app is static files plus one serverless function (`api/chat.ts`).
+The website is plain static files: Talk talks to Lumen straight from the browser (Lumen allows that), so there is no server and nothing secret to configure.
 
 1. Sign in at [vercel.com](https://vercel.com) with GitHub and import this repository. The Vite settings are detected automatically.
-2. Under **Settings → Environment Variables** add `ANTHROPIC_API_KEY` (and optionally `CHAT_MODEL`, see `.env.example`).
-3. Deploy. Every push to `main` redeploys.
-4. In the Anthropic Console, set a monthly spend limit for the key. The function limits each visitor to 60 requests per 10 minutes, but a spend limit is the real safety net.
+2. Deploy. Every push to `main` redeploys.
 
 ## How it's built
 
 | Path         | What it is                                                                                                |
 | ------------ | --------------------------------------------------------------------------------------------------------- |
 | `src/`       | The app (TypeScript, no framework). `store.ts` holds the one copy of state; views redraw after `save()`. |
-| `server/`    | The chat function's logic: request checks, rate limit, the call to Claude (official SDK).                 |
-| `api/`       | The thin Vercel entry point for `/api/chat`.                                                              |
+| `server/`    | Talk's instructions and tools (`prompt.ts`), Talk on Lumen (`lumen.ts`), and on Claude for the Windows app's Anthropic key (`chat.ts`). |
 | `shared/`    | Types shared by the browser, the server and the Windows app.                                              |
 | `electron/`  | The Windows app: the window, the encrypted API key, and the bridge the page uses (`preload.ts`).           |
 | `public/`    | Web app manifest, service worker (offline), icons. `scripts/make-icons.mjs` redraws the icons.            |

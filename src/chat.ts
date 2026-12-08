@@ -7,7 +7,9 @@ import type {
   ChatTurn,
 } from "../shared/protocol.js";
 import type { KeyService } from "../shared/desktop.js";
-import { CRISIS_NOTE, RULES, TOOLS } from "../server/prompt.js";
+import { askLumen } from "../server/lumen.js";
+import { CRISIS_NOTE, RULES, systemPromptText, TOOLS } from "../server/prompt.js";
+import { browserLumenKey } from "./browserKey.js";
 import { buildHistory } from "./chatHistory.js";
 import { runTool } from "./chatTools.js";
 import { scanText } from "./crisis.js";
@@ -54,7 +56,7 @@ class ChatFailure extends Error {
 }
 
 let busy = false;
-/** The visitor's own Claude when the app runs on claude.ai; null means Talk uses the app's server. */
+/** The visitor's own Claude when the app runs on claude.ai; null means Talk uses a saved key. */
 let viewerClaude: ViewerSample | null = null;
 
 /* ---------- what the chat is told about the app (only if the person allows it) ---------- */
@@ -121,30 +123,18 @@ async function postChatFromDesktop(body: ChatRequestBody): Promise<ChatResponseB
   return reply.body as ChatResponseBody;
 }
 
-async function postChat(body: ChatRequestBody): Promise<ChatResponseBody> {
-  if (desktopApp()) return postChatFromDesktop(body);
-  let response: Response;
-  try {
-    response = await fetch("/api/chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-  } catch {
-    throw new ChatFailure("offline");
-  }
-  if (!response.ok) {
-    let code: ChatErrorCode = "upstream";
-    try {
-      const failure = (await response.json()) as Partial<ChatErrorBody>;
-      if (failure.error) code = failure.error;
-    } catch {
-      // A non-JSON error page (for example a 404 when no server is attached) means "not set up".
-      if (response.status === 404) code = "not_configured";
-    }
-    throw new ChatFailure(code);
-  }
-  return (await response.json()) as ChatResponseBody;
+/** On the website the browser asks Lumen itself, with the key kept in this browser. */
+async function postChatToLumen(body: ChatRequestBody): Promise<ChatResponseBody> {
+  const key = browserLumenKey();
+  if (!key) throw new ChatFailure("not_configured");
+  if (!navigator.onLine) throw new ChatFailure("offline");
+  const result = await askLumen(key, systemPromptText(body.context, body.crisis), body.messages);
+  if (!result.ok) throw new ChatFailure(result.error);
+  return result.body;
+}
+
+function postChat(body: ChatRequestBody): Promise<ChatResponseBody> {
+  return desktopApp() ? postChatFromDesktop(body) : postChatToLumen(body);
 }
 
 const isText = (b: ChatBlock): b is Extract<ChatBlock, { type: "text" }> => b.type === "text";
@@ -305,12 +295,12 @@ const FAILURE_NOTES: Record<FailureCode, string> = {
     "I can't answer that one. If things are hard right now, the Ground me button is at the bottom.",
 };
 
-/** In the Windows app, "not configured" means the service stopped accepting the saved key. */
-const DESKTOP_KEY_FAILED: Record<KeyService, string> = {
+/** With a key saved, "not configured" means the service stopped accepting it. */
+const KEY_FAILED: Record<KeyService, string> = {
   anthropic:
     "Anthropic didn't accept your API key. You can change it in Setup, under Talk on this computer, or use Talk on claude.ai instead. Everything else in the app still works.",
   lumen:
-    "Lumen didn't accept your key. It may have been deleted on your Lumen profile: make a new one there and paste it in Setup, under Talk on this computer. Everything else in the app still works.",
+    "Lumen didn't accept your key. It may have been deleted on your Lumen profile: make a new one there, choose Remove my key in Setup, and paste the new key here. Everything else in the app still works.",
 };
 
 /** On Lumen, "too many" usually means the hour's free coins ran out; they refill within the hour. */
@@ -319,7 +309,7 @@ const LUMEN_RATE_LIMITED =
 
 function failureNote(code: FailureCode): string {
   const service = talkKeyService();
-  if (code === "not_configured" && desktopApp()) return DESKTOP_KEY_FAILED[service ?? "anthropic"];
+  if (code === "not_configured" && service) return KEY_FAILED[service];
   if (code === "rate_limited" && service === "lumen") return LUMEN_RATE_LIMITED;
   return FAILURE_NOTES[code];
 }
@@ -395,9 +385,7 @@ function setChatFoot(): void {
     ? "What you type here is sent to Claude, an AI made by Anthropic, using your own Claude account, to write a reply. It isn't sent to whoever made this app. "
     : lumen
       ? "What you type here is sent to Lumen, the University of Illinois's AI service, using your own key, to write a reply. It isn't sent to whoever made this app. "
-      : desktopApp()
-        ? "What you type here is sent to Claude, an AI made by Anthropic, using your own API key, to write a reply. It isn't sent to whoever made this app. "
-        : "What you type here is sent to Claude, an AI made by Anthropic, through this app's server to write a reply. This app's server doesn't store it. ";
+      : "What you type here is sent to Claude, an AI made by Anthropic, using your own API key, to write a reply. It isn't sent to whoever made this app. ";
   $("#chatFoot").textContent =
     route +
     (state.settings.shareWithChat

@@ -24,8 +24,12 @@ export interface TalkSetup {
   usesClaudeAi: boolean;
 }
 
-/** Why a key wasn't saved. "twice": the same key pasted more than once into the box. */
-export type SaveKeyProblem = "format" | "twice" | "rejected" | "unchecked" | "storage";
+/**
+ * Why a key wasn't saved. "twice": the same key pasted more than once into the box.
+ * "lumenOnly": an Anthropic key on the website, which takes Lumen keys only.
+ */
+export type SaveKeyProblem =
+  "format" | "twice" | "lumenOnly" | "rejected" | "unchecked" | "storage";
 
 export type SaveKeyResult = { ok: true } | { ok: false; problem: SaveKeyProblem };
 

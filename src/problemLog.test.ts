@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { LUMEN_KEY_STORAGE } from "./browserKey.js";
 import { initChat } from "./chat.js";
 import { initProblemLog, problemLogSection, readProblems } from "./problemLog.js";
 import { PROBLEM_LOG_KEY, state } from "./store.js";
@@ -14,6 +15,7 @@ describe("when something goes wrong in the app", () => {
   beforeEach(() => {
     document.body.innerHTML = "";
     localStorage.removeItem(PROBLEM_LOG_KEY);
+    localStorage.setItem(LUMEN_KEY_STORAGE, `sk_${"Q7r-t9Z_".repeat(5)}x1y`);
     vi.spyOn(console, "error").mockImplementation(() => {});
     initProblemLog();
   });

@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { initCare } from "./care.js";
+import { LUMEN_KEY_STORAGE } from "./browserKey.js";
 import { initChat } from "./chat.js";
 import { openCrisis } from "./help.js";
 import { initNav, show } from "./nav.js";
@@ -131,6 +132,8 @@ describe("calls on a phone on the app's own website", () => {
 describe("opening Talk", () => {
   beforeEach(() => {
     pretend({ phone: true, insideClaude: false });
+    // On the website Talk shows the conversation once a Lumen key is saved.
+    localStorage.setItem(LUMEN_KEY_STORAGE, `sk_${"Q7r-t9Z_".repeat(5)}x1y`);
   });
 
   it("stays at the top when there's only the welcome, instead of jumping to the bottom", () => {

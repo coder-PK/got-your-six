@@ -22,8 +22,8 @@ self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET") return;
   const url = new URL(request.url);
-  // The chat server is never cached: replies must be live and private.
-  if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
+  // Only the app's own files are cached. Talk's requests go to Lumen, another site, and stay live.
+  if (url.origin !== self.location.origin) return;
 
   event.respondWith(
     fetch(request)

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
+import { LUMEN_KEY_STORAGE } from "./browserKey.js";
 import { initChat } from "./chat.js";
 import { initGround } from "./ground.js";
 import { initSheets } from "./overlay.js";
@@ -28,6 +29,8 @@ beforeEach(() => {
   state.notes = ["This always passes."];
   state.sample = false;
   state.settings.hideGettingStarted = true;
+  // On the website Talk shows its welcome once a Lumen key is saved.
+  localStorage.setItem(LUMEN_KEY_STORAGE, `sk_${"Q7r-t9Z_".repeat(5)}x1y`);
   initSheets();
   initGround();
   initToday();

@@ -1,22 +1,85 @@
 /**
- * Talk in the Windows app. There's no claude.ai account to borrow there, so Talk uses the
- * person's own key: first choice a free Lumen key from the University of Illinois (any NetID),
- * or an Anthropic API key in the same box. Without either, it sends them to the claude.ai
- * version in their browser. On the website and on claude.ai none of this shows.
+ * Talk's key. First choice everywhere is the person's own free Lumen key from the University of
+ * Illinois (any NetID). The Windows app keeps it encrypted on the computer and also takes an
+ * Anthropic API key; the website keeps a Lumen key in the browser (src/browserKey.ts). Without a
+ * key, Talk points to the claude.ai version, where it runs on the person's own Claude account.
+ * On claude.ai itself none of this shows: Talk already has the viewer's account there.
  */
 import {
   keyService,
   LUMEN_URL,
   pastedMoreThanOnce,
+  TALK_ON_CLAUDE_AI_URL,
   type KeyService,
   type SaveKeyProblem,
+  type SaveKeyResult,
   type TalkSetup,
 } from "../shared/desktop.js";
+import {
+  browserTalkSetup,
+  forgetBrowserKey,
+  rememberClaudeAiChoice,
+  saveBrowserLumenKey,
+} from "./browserKey.js";
 import { desktopApp } from "./desktop.js";
 import { el } from "./dom.js";
 import { show } from "./nav.js";
 import { closeSheet } from "./overlay.js";
 import { toast } from "./toast.js";
+import { insideClaude } from "./viewerClaude.js";
+
+/** Where the key (or the "no key" choice) is kept, and the words that differ between places. */
+interface KeyHome {
+  /** The browser answers at once; the Windows app's side answers later. */
+  load(): TalkSetup | Promise<TalkSetup>;
+  save(key: string): Promise<SaveKeyResult>;
+  useClaudeAi(): Promise<void>;
+  openClaudeAi(): void;
+  forget(): Promise<void>;
+  /** Setup's heading for the section. */
+  heading: string;
+  /** How the saved key is kept, for Setup. */
+  keptHow: string;
+  /** The small print under the key box. */
+  privacy: string;
+  /** Where the claude.ai version opens. */
+  opensIn: string;
+}
+
+function windowsHome(): KeyHome | null {
+  const desktop = desktopApp();
+  if (!desktop) return null;
+  return {
+    load: () => desktop.talkSetup(),
+    save: (key) => desktop.saveApiKey(key),
+    useClaudeAi: () => desktop.useClaudeAi(),
+    openClaudeAi: () => void desktop.openClaudeAi(),
+    forget: () => desktop.forgetTalkSetup(),
+    heading: "Talk on this computer",
+    keptHow: "stored encrypted on this computer",
+    privacy:
+      "With a Lumen key, your messages go to the University of Illinois's Lumen service (run by NCSA on campus), using your NetID's free allowance. The university can see how much you use it. An Anthropic API key (starts with sk-ant-) works in the same box and is charged to your Anthropic account. Either way the key is stored encrypted on this computer and only sent to its own service, never to whoever made this app.",
+    opensIn: "It opens in your web browser",
+  };
+}
+
+const browserHome: KeyHome = {
+  load: () => browserTalkSetup(),
+  save: (key) => saveBrowserLumenKey(key),
+  useClaudeAi: async () => rememberClaudeAiChoice(),
+  openClaudeAi: () => void window.open(TALK_ON_CLAUDE_AI_URL, "_blank", "noopener"),
+  forget: async () => forgetBrowserKey(),
+  heading: "Talk in this browser",
+  keptHow: "kept in this browser",
+  privacy:
+    "Your messages go to the University of Illinois's Lumen service (run by NCSA on campus), using your NetID's free allowance. The university can see how much you use it. The key is kept in this browser only, never in backups, and is only sent to Lumen, never to whoever made this app. Anyone who can open this browser could find it, so use your own device; you can delete the key on your Lumen profile at any time.",
+  opensIn: "It opens in a new tab",
+};
+
+/** The Windows app's store, the browser's, or null on claude.ai, where Talk needs no key. */
+function keyHome(): KeyHome | null {
+  return windowsHome() ?? (insideClaude() ? null : browserHome);
+}
 
 let setup: TalkSetup | null = null;
 const listeners: (() => void)[] = [];
@@ -32,33 +95,37 @@ export function onTalkSetupChange(listener: () => void): void {
   listeners.push(listener);
 }
 
-/** Ask the desktop side what's saved. Does nothing outside the Windows app. */
+/** Find out what's saved. Does nothing on claude.ai. */
 export async function loadTalkSetup(): Promise<void> {
-  const desktop = desktopApp();
-  if (!desktop) return;
-  changed(await desktop.talkSetup().catch(() => NOT_SET_UP));
+  const home = keyHome();
+  if (!home) return;
+  const loaded = home.load();
+  // Shown straight away when the answer is already here, so Talk never flashes "One moment…".
+  changed(loaded instanceof Promise ? await loaded.catch(() => NOT_SET_UP) : loaded);
 }
 
-/** True when Talk can send messages: always on the web, and in the Windows app once a key is saved. */
+/** True when Talk can send messages: on claude.ai always, elsewhere once a key is saved. */
 export function talkReady(): boolean {
-  return !desktopApp() || setup?.hasKey === true;
+  return !keyHome() || setup?.hasKey === true;
 }
 
-/** Which service the saved key is for, or null when none is saved (or outside the Windows app). */
+/** Which service the saved key is for, or null when none is saved (or on claude.ai). */
 export function talkKeyService(): KeyService | null {
   return setup?.hasKey ? (setup.keyFrom ?? "anthropic") : null;
 }
 
 const KEY_PROBLEMS: Record<SaveKeyProblem, string> = {
   format:
-    "That doesn't look like a key. Lumen keys start with sk_ (Anthropic keys with sk-ant-). Copy it again from your Lumen profile.",
+    "That doesn't look like a key. Lumen keys start with sk_. Copy it again from your Lumen profile.",
   twice:
     "It looks like the key was pasted more than once. Clear the box, then paste it a single time.",
+  lumenOnly:
+    "That's an Anthropic key. On the website Talk takes a Lumen key (starts with sk_); Anthropic keys work in the Windows app.",
   rejected:
     "That key wasn't accepted. Check that you copied all of it, or make a new one on your profile.",
   unchecked:
     "Couldn't reach the service to check the key. Check your internet connection and try again.",
-  storage: "This computer couldn't store the key safely, so it wasn't saved.",
+  storage: "This device couldn't store the key, so it wasn't saved.",
 };
 
 const SERVICE_NAMES: Record<KeyService, string> = {
@@ -66,7 +133,7 @@ const SERVICE_NAMES: Record<KeyService, string> = {
   anthropic: "Anthropic",
 };
 
-/** A link that opens in the person's web browser (the Windows app sends https links there). */
+/** A link that opens in a new tab (the Windows app sends https links to the web browser). */
 function outsideLink(text: string, href: string): HTMLAnchorElement {
   const link = el("a", undefined, text);
   link.href = href;
@@ -75,21 +142,19 @@ function outsideLink(text: string, href: string): HTMLAnchorElement {
   return link;
 }
 
-async function chooseClaudeAi(): Promise<void> {
-  const desktop = desktopApp();
-  if (!desktop) return;
-  await desktop.useClaudeAi();
+async function chooseClaudeAi(home: KeyHome): Promise<void> {
+  await home.useClaudeAi();
   changed({ hasKey: false, usesClaudeAi: true });
-  toast("Opening Talk on claude.ai in your web browser.");
-  await desktop.openClaudeAi();
+  toast("Opening Talk on claude.ai.");
+  home.openClaudeAi();
 }
 
 async function startOver(): Promise<void> {
-  await desktopApp()?.forgetTalkSetup();
+  await keyHome()?.forget();
   changed(NOT_SET_UP);
 }
 
-function keyForm(): HTMLElement {
+function keyForm(home: KeyHome): HTMLElement {
   const card = el("div", "block talk-setup");
   card.appendChild(el("h3", undefined, "Set up Talk"));
   card.appendChild(
@@ -133,8 +198,6 @@ function keyForm(): HTMLElement {
   });
 
   const save = async () => {
-    const desktop = desktopApp();
-    if (!desktop) return;
     const key = input.value.trim();
     if (pastedMoreThanOnce(key)) {
       showProblem("twice");
@@ -147,8 +210,8 @@ function keyForm(): HTMLElement {
     }
     saveButton.disabled = true;
     saveButton.textContent = "Checking the key…";
-    const result = await desktop
-      .saveApiKey(key)
+    const result = await home
+      .save(key)
       .catch(() => ({ ok: false as const, problem: "unchecked" as const }));
     saveButton.disabled = false;
     saveButton.textContent = "Save key";
@@ -167,33 +230,26 @@ function keyForm(): HTMLElement {
 
   const noKey = el("button", "link-btn", "I'm not at Illinois and don't have a key");
   noKey.style.marginTop = "12px";
-  noKey.onclick = () => void chooseClaudeAi();
+  noKey.onclick = () => void chooseClaudeAi(home);
 
-  card.append(input, problem, saveButton, noKey);
-  card.appendChild(
-    el(
-      "p",
-      "foot",
-      "With a Lumen key, your messages go to the University of Illinois's Lumen service (run by NCSA on campus), using your NetID's free allowance. The university can see how much you use it. An Anthropic API key (starts with sk-ant-) works in the same box and is charged to your Anthropic account. Either way the key is stored encrypted on this computer and only sent to its own service, never to whoever made this app.",
-    ),
-  );
+  card.append(input, problem, saveButton, noKey, el("p", "foot", home.privacy));
   return card;
 }
 
-function claudeAiCard(): HTMLElement {
+function claudeAiCard(home: KeyHome): HTMLElement {
   const card = el("div", "block talk-setup");
   card.appendChild(el("h3", undefined, "Talk opens on claude.ai"));
   card.appendChild(
     el(
       "p",
       "sub",
-      "Without a key, Talk runs on your own Claude account in the claude.ai version of Got Your Six. It opens in your web browser and keeps its own data, separate from this app.",
+      `Without a key, Talk runs on your own Claude account in the claude.ai version of Got Your Six. ${home.opensIn} and keeps its own data, separate from this one.`,
     ),
   );
   const open = el("button", "btn primary wide", "Open Talk on claude.ai");
   open.onclick = () => {
-    toast("Opening claude.ai in your web browser.");
-    void desktopApp()?.openClaudeAi();
+    toast("Opening Talk on claude.ai.");
+    home.openClaudeAi();
   };
   const haveKey = el("button", "link-btn", "I have a key now");
   haveKey.style.marginTop = "12px";
@@ -202,13 +258,15 @@ function claudeAiCard(): HTMLElement {
   return card;
 }
 
-/** What the Talk tab shows in the Windows app until a key is saved. */
+/** What the Talk tab shows until a key is saved. */
 export function renderTalkSetup(into: HTMLElement): void {
+  const home = keyHome();
+  if (!home) return;
   if (!setup) {
     into.appendChild(el("p", "sub", "One moment…"));
     return;
   }
-  into.appendChild(setup.usesClaudeAi ? claudeAiCard() : keyForm());
+  into.appendChild(setup.usesClaudeAi ? claudeAiCard(home) : keyForm(home));
 }
 
 function goToTalk(): void {
@@ -216,21 +274,22 @@ function goToTalk(): void {
   show("talk");
 }
 
-/** Setup's "Talk on this computer" section, or null outside the Windows app. */
+/** Setup's section about Talk's key, or null on claude.ai. */
 export function talkSetupSection(): HTMLElement | null {
-  if (!desktopApp()) return null;
+  const home = keyHome();
+  if (!home) return null;
   const wrap = el("section");
   const draw = () => {
     wrap.innerHTML = "";
-    wrap.appendChild(el("h3", undefined, "Talk on this computer"));
+    wrap.appendChild(el("h3", undefined, home.heading));
     const current = setup ?? NOT_SET_UP;
     const [text, label] = current.hasKey
       ? [
-          `Talk uses your ${SERVICE_NAMES[current.keyFrom ?? "anthropic"]} key, stored encrypted on this computer.`,
+          `Talk uses your ${SERVICE_NAMES[current.keyFrom ?? "anthropic"]} key, ${home.keptHow}.`,
           "Remove my key",
         ]
       : current.usesClaudeAi
-        ? ["Talk opens the claude.ai version in your web browser.", "Use a key instead"]
+        ? ["Talk opens the claude.ai version.", "Use a key instead"]
         : ["Talk isn't set up yet.", "Set up Talk"];
     wrap.appendChild(el("p", "sub", text));
     const button = el("button", "btn small ghost", label);

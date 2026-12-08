@@ -1,3 +1,4 @@
+import { forgetBrowserKey } from "./browserKey.js";
 import { desktopApp } from "./desktop.js";
 import { defaultState, normalizeState } from "./normalize.js";
 import type { AppState } from "./types.js";
@@ -83,7 +84,9 @@ export function eraseAll(): void {
   } catch {
     // nothing stored, or storage is blocked: either way there is nothing to erase
   }
-  // In the Windows app the API key lives outside the page's storage; erase it too.
+  // Talk's key is kept apart from the app's data (encrypted in the Windows app, separately in a
+  // browser), so erase it too.
+  forgetBrowserKey();
   void desktopApp()?.forgetTalkSetup();
   location.reload();
 }

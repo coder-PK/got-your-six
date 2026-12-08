@@ -8,7 +8,7 @@ import {
   type ChatTurn,
 } from "../shared/protocol.js";
 import { askLumen } from "./lumen.js";
-import { CRISIS_NOTE, RULES, TOOLS } from "./prompt.js";
+import { appStateText, RULES, systemPromptText, TOOLS } from "./prompt.js";
 
 export const DEFAULT_MODEL = "claude-opus-5-5";
 
@@ -193,16 +193,10 @@ export async function handleChat(
 
   if (isRateLimited(clientId, nowMs)) return failure(429, "rate_limited");
 
-  const appState = [
-    "Current app state (do not read this back verbatim; use it only when relevant):",
-    request.context || "(none shared)",
-    ...(request.crisis ? ["", CRISIS_NOTE] : []),
-  ].join("\n");
-
   if (deps.lumenKey) {
     const result = await askLumen(
       deps.lumenKey,
-      `${RULES}\n\n${appState}`,
+      systemPromptText(request.context, request.crisis),
       request.messages,
       deps.fetchLumen,
     );
@@ -214,7 +208,7 @@ export async function handleChat(
   const model = deps.model || DEFAULT_MODEL;
   const system: Anthropic.TextBlockParam[] = [
     { type: "text", text: RULES },
-    { type: "text", text: appState },
+    { type: "text", text: appStateText(request.context, request.crisis) },
   ];
 
   try {
