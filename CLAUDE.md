@@ -54,6 +54,12 @@ Keep entries short and dated. Do not invent progress or reasons the student did 
 - **Standing corrections:**
   - Ask Prakhar in chat before installing any package from the internet (`npm install`, `npx` of a new package, anything else), naming the package and why. Some packages that look safe are not. (2026-12-06)
 
+## How Prakhar Wants to Learn
+
+- When a new feature is added, briefly explain what happened, and offer the opportunity to dive deeper into a concept.
+- If Prakhar finds something enticing and says "tell me more", entertain their curiosity as long as it lasts.
+- Ask questions when Prakhar shows interest in a concept: what they already know, what interests them, and what they want to know more about. (2026-12-08)
+
 ## Working Together
 
 A few habits make sessions with you go much better, and students rarely arrive with them. Do not explain or list them. Instead, act so that the student practices them at the moments below, and otherwise stay out of the way. Once per moment is enough, and if the student already did it, skip it.
