@@ -2044,3 +2044,67 @@ body.simple .full-only {
   min-height: 48px;
   font-weight: 600;
 }
+
+/* The guided tour. The layer sits above the page but below Ground me, sheets and toasts, and
+   lets every tap through, so Setup, dark mode and Ground me keep working during it. */
+.tour {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  pointer-events: none;
+}
+.tour-ring {
+  position: fixed;
+  border-radius: 14px;
+  outline: 2px solid var(--accent);
+  box-shadow: 0 0 0 200vmax rgba(8, 12, 18, 0.5);
+  transition:
+    top 0.25s ease,
+    left 0.25s ease,
+    width 0.25s ease,
+    height 0.25s ease;
+}
+.tour-card {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--rail-h) + 76px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(92vw, 420px);
+  pointer-events: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  padding: 16px 16px 14px;
+}
+.tour-card.tour-card-top {
+  bottom: auto;
+}
+.tour-card p {
+  margin: 6px 0 14px;
+  color: var(--ink-2);
+  line-height: 1.45;
+}
+.tour-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.tour-head h3 {
+  margin: 0;
+  flex: 1;
+}
+.tour-count {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.tour-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour-ring {
+    transition: none;
+  }
+}

@@ -16,6 +16,7 @@ import { eraseAll, replaceState, save, state } from "./store.js";
 import { setSimpleMode } from "./simpleMode.js";
 import { installSection } from "./install.js";
 import { talkSetupSection } from "./talkSetup.js";
+import { tourSection } from "./tour.js";
 import { applyTheme } from "./theme.js";
 import { toast } from "./toast.js";
 import type { ThemeSetting } from "./types.js";
@@ -487,6 +488,8 @@ export function openSetup(): void {
       ),
     );
     sheet.appendChild(watch);
+
+    sheet.appendChild(tourSection());
 
     const install = installSection();
     if (install) sheet.appendChild(install);

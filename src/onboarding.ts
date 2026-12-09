@@ -6,6 +6,7 @@ import { show } from "./nav.js";
 import { closeSheet, openSheet } from "./overlay.js";
 import { replaceState, save, state } from "./store.js";
 import { toast } from "./toast.js";
+import { offerTour } from "./tour.js";
 import type { AppState } from "./types.js";
 
 /** Settings a person chose for how the app looks and locks, which should survive swapping data. */
@@ -95,10 +96,14 @@ export function openWelcome(): void {
     sheet.appendChild(list);
 
     const sample = el("button", "btn primary wide", "Try it with sample data");
-    sample.onclick = loadSampleData;
+    // Either way in, the next question is whether they'd like the tour first.
+    sample.onclick = async () => {
+      await loadSampleData();
+      if (state.sample) offerTour();
+    };
     const own = el("button", "btn wide", "Start with my own");
     own.style.marginTop = "8px";
-    own.onclick = closeSheet;
+    own.onclick = offerTour;
     sheet.append(sample, own);
     sheet.appendChild(
       el(
