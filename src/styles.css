@@ -2053,11 +2053,17 @@ body.simple .full-only {
   z-index: 90;
   pointer-events: none;
 }
+/* The highlight sits in the page (absolute) so it scrolls with what it highlights, with no lag;
+   for the fixed header and tab bar it's fixed too. It glides only when moving to the next stop. */
 .tour-ring {
-  position: fixed;
+  position: absolute;
+  z-index: 90;
+  pointer-events: none;
   border-radius: 14px;
   outline: 2px solid var(--accent);
   box-shadow: 0 0 0 200vmax rgba(8, 12, 18, 0.5);
+}
+.tour-ring.glide {
   transition:
     top 0.25s ease,
     left 0.25s ease,
@@ -2104,7 +2110,7 @@ body.simple .full-only {
   gap: 10px;
 }
 @media (prefers-reduced-motion: reduce) {
-  .tour-ring {
+  .tour-ring.glide {
     transition: none;
   }
 }

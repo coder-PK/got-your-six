@@ -1,21 +1,22 @@
 /**
  * The guided tour: a few stops that each highlight one part of the app, with a card that says
- * what it's for. Some stops have a hands-on example the person tries on the real screen. Nothing
- * moves on its own, "Skip tour" is always there, and nothing done in the tour is saved: the
- * practice task lives only on the screen. Setup, the dark-mode button and Ground me stay usable
+ * what it's for, and a hands-on practice the person tries on the real screen. Nothing
+ * moves on its own, "Skip tour" is always there, and nothing done in the tour is saved: practice
+ * examples live only on the screen. Setup, the dark-mode button and Ground me stay usable
  * throughout, because the tour's dimming lets every tap through.
  */
+import { CALL_REASONS } from "./care.js";
 import { celebrate } from "./celebrate.js";
 import { $, CHECK_ICON, el } from "./dom.js";
 import { isGroundOpen } from "./ground.js";
 import { show, type ViewName } from "./nav.js";
-import { closeSheet, openSheet } from "./overlay.js";
+import { closeSheet, isSheetOpen, openSheet } from "./overlay.js";
 import { toast } from "./toast.js";
 
 interface TourStop {
   /** The tab to open first. */
   view?: ViewName;
-  /** What to highlight. Stops whose target is hidden (Simple mode hides Plan and Care) are skipped. */
+  /** What to highlight. Stops whose target or tab is hidden (Simple mode hides Plan and Care) are skipped. */
   target: () => HTMLElement | null;
   title: string;
   text: string;
@@ -28,11 +29,18 @@ interface TourStop {
 const FINISHED = "You're all set. Ground me is always at the bottom if you need it.";
 const SKIPPED = "You can take the tour any time from Setup.";
 
-/** Today's practice task: on screen only, never in the saved list. */
-function practiceTask(done: () => void): () => void {
+/** A "Practice" block placed on a screen for one stop. It's only on screen, never saved. */
+function practiceBlock(viewId: string, before: Element | null): HTMLElement {
   const block = el("div", "block tour-practice");
   block.id = "tourPractice";
   block.appendChild(el("h2", undefined, "Practice"));
+  $(viewId).insertBefore(block, before);
+  return block;
+}
+
+/** Today's practice task: on screen only, never in the saved list. */
+function practiceTask(done: () => void): () => void {
+  const block = practiceBlock("#view-today", $("#dueSlot"));
   const item = el("div", "item");
   const check = el("button", "check");
   check.setAttribute("aria-pressed", "false");
@@ -53,25 +61,100 @@ function practiceTask(done: () => void): () => void {
   );
   item.append(check, body);
   block.appendChild(item);
-  $("#view-today").insertBefore(block, $("#dueSlot"));
   return () => block.remove();
 }
 
-/** Done once Ground me has been opened and closed again. */
-function tryGroundMe(done: () => void): () => void {
-  let opened = false;
-  const watch = window.setInterval(() => {
-    if (isGroundOpen()) opened = true;
-    else if (opened) {
-      window.clearInterval(watch);
-      celebrate("You know where it is now.", "calm");
-      done();
-    }
-  }, 200);
-  return () => window.clearInterval(watch);
+/** Talk's practice: a pretend request and reply. Nothing goes to Lumen and nothing is added. */
+function practiceTalk(done: () => void): () => void {
+  const block = practiceBlock("#view-talk", $("#thread"));
+  block.appendChild(
+    el("p", "sub", "Practice only: nothing is sent to Lumen and nothing is added to your list."),
+  );
+  const request = "Add a task: call the pharmacy";
+  const example = el("button", "talk-example", request);
+  example.onclick = () => {
+    example.remove();
+    block.append(
+      el("div", "msg you", request),
+      el(
+        "div",
+        "msg six",
+        "Done. It's on today's list, so you won't have to hold it in your head.",
+      ),
+    );
+    block.lastElementChild?.appendChild(
+      el("div", "did", "✓ Added task: Call the pharmacy (practice)"),
+    );
+    celebrate("That's how you ask Talk to do something for you.", "calm");
+    done();
+  };
+  block.appendChild(el("div", "talk-examples")).appendChild(example);
+  return () => block.remove();
 }
 
-const tab = (view: ViewName) => document.querySelector<HTMLElement>(`.tab[data-view="${view}"]`);
+/** Care's practice: one tap shows the opening line, the way a real call screen does. */
+function practiceCare(done: () => void): () => void {
+  const block = practiceBlock("#view-care", $("#view-care .block"));
+  const refill = CALL_REASONS[0]!;
+  const tile = el("button", "tile");
+  tile.append(el("b", undefined, refill.label), el("small", undefined, "Practice: tap to try it"));
+  tile.onclick = () => {
+    tile.remove();
+    const script = el("div", "script");
+    script.append(
+      el("div", "lbl", "Say this first — read it straight off the screen"),
+      el("div", "say", refill.open),
+    );
+    block.appendChild(script);
+    celebrate("The hardest sentence is written before you dial.", "calm");
+    done();
+  };
+  block.appendChild(tile);
+  return () => block.remove();
+}
+
+/** Done once something (Ground me, a walk-through, Setup) has been opened and closed again. */
+function openAndClose(isOpen: () => boolean, message: string) {
+  return (done: () => void): (() => void) => {
+    let opened = false;
+    const watch = window.setInterval(() => {
+      if (isOpen()) opened = true;
+      else if (opened) {
+        window.clearInterval(watch);
+        celebrate(message, "calm");
+        done();
+      }
+    }, 200);
+    return () => window.clearInterval(watch);
+  };
+}
+
+/**
+ * Plan's practice: open a playbook and walk through it. Opening it pushes its buttons down behind
+ * the tour card, so scroll "Walk me through it" up to just above the card.
+ */
+function practicePlan(done: () => void): () => void {
+  const playbook = document.querySelector<HTMLDetailsElement>("#playbooks .pb");
+  const showWalkButton = () => {
+    if (!playbook?.open || !running) return;
+    const walk = Array.from(playbook.querySelectorAll("button")).find(
+      (b) => b.textContent === "Walk me through it",
+    );
+    if (!walk) return;
+    const hidden =
+      walk.getBoundingClientRect().bottom - (running.card.getBoundingClientRect().top - 12);
+    if (hidden > 0) window.scrollBy(0, hidden);
+  };
+  playbook?.addEventListener("toggle", showWalkButton);
+  const stopWatching = openAndClose(
+    isGroundOpen,
+    "One step at a time. That's all a playbook asks.",
+  )(done);
+  return () => {
+    playbook?.removeEventListener("toggle", showWalkButton);
+    stopWatching();
+  };
+}
 
 export const STOPS: TourStop[] = [
   {
@@ -86,32 +169,41 @@ export const STOPS: TourStop[] = [
     target: () => document.getElementById("groundBtn"),
     title: "Ground me",
     text: "When things feel like too much, tap Ground me. It works even with no connection. Try it: tap it, breathe along for a moment, then tap Close.",
-    example: tryGroundMe,
+    example: openAndClose(isGroundOpen, "You know where it is now."),
     doneText: "It's always here at the bottom, on every screen.",
   },
   {
     view: "talk",
-    target: () => tab("talk"),
+    target: () => document.getElementById("tourPractice"),
     title: "Talk",
-    text: "A chat that can add tasks and medications for you when you ask. It runs on your own free Lumen key from the University of Illinois.",
+    text: "A chat that can add tasks and medications for you when you ask. Try it: tap the practice request.",
+    example: practiceTalk,
+    doneText:
+      "For real, Talk runs on your own free Lumen key from the University of Illinois, and what it adds shows up on Today.",
   },
   {
     view: "plan",
-    target: () => tab("plan"),
+    target: () => document.querySelector<HTMLElement>("#playbooks .pb"),
     title: "Plan",
-    text: "Playbooks for things that are hard to start, like the store, a phone call or sleep, cut into small steps.",
+    text: "Playbooks cut hard things into small steps. Try it: open this one, tap Walk me through it, then Close.",
+    example: practicePlan,
+    doneText: "You can also send the steps to Today, or make your own playbook.",
   },
   {
     view: "care",
-    target: () => tab("care"),
+    target: () => document.getElementById("tourPractice"),
     title: "Care",
-    text: "Gets you ready to call a clinician or pharmacy, with the opening line written for you.",
+    text: "Gets you ready to call a clinician or pharmacy. Try it: tap the practice tile.",
+    example: practiceCare,
+    doneText: "The real tiles below do the same, with your care team's numbers and your details.",
   },
   {
     view: "today",
     target: () => document.getElementById("setupBtn"),
     title: "Setup",
-    text: "Phone reminders, backups, the privacy lock and this tour live in Setup.",
+    text: "Phone reminders, backups, the privacy lock and this tour live in Setup. Try it: open Setup, then close it.",
+    example: openAndClose(isSheetOpen, "Now you know where the settings are."),
+    doneText: "That's everything. You can take this tour again from Setup.",
   },
 ];
 
@@ -133,6 +225,14 @@ function visible(node: HTMLElement | null): node is HTMLElement {
   return node !== null && node.getClientRects().length > 0;
 }
 
+/** A stop can be shown if its target is on screen and its tab isn't hidden (as in Simple mode). */
+function reachable(stop: TourStop): boolean {
+  const tab = stop.view
+    ? document.querySelector<HTMLElement>(`.tab[data-view="${stop.view}"]`)
+    : null;
+  return visible(stop.target()) && (tab === null || visible(tab));
+}
+
 /** Keep the highlight on its target and the card out of the way of it. */
 function reposition(): void {
   if (!running) return;
@@ -140,14 +240,55 @@ function reposition(): void {
   if (!visible(target)) return;
   const box = target.getBoundingClientRect();
   const pad = 6;
+  // In the page, the highlight is placed in page coordinates so the browser scrolls it along.
+  const fixed = pinned(target);
+  const scrollTop = fixed ? 0 : window.scrollY;
+  const scrollLeft = fixed ? 0 : window.scrollX;
   Object.assign(running.ring.style, {
-    top: `${box.top - pad}px`,
-    left: `${box.left - pad}px`,
+    position: fixed ? "fixed" : "absolute",
+    top: `${box.top + scrollTop - pad}px`,
+    left: `${box.left + scrollLeft - pad}px`,
     width: `${box.width + pad * 2}px`,
     height: `${box.height + pad * 2}px`,
   });
   running.card.classList.toggle("tour-card-top", running.cardAtTop);
   running.card.style.top = running.cardAtTop ? `${headerBottom() + 10}px` : "";
+}
+
+/** The header and the tab bar never scroll, so a target inside them is always on screen. */
+function pinned(target: HTMLElement): boolean {
+  return target.closest("header, .rail") !== null;
+}
+
+/**
+ * Let the page scroll only as far as the highlighted part allows, so it never leaves the space
+ * between the header (or the card, when the card is at the top) and the card (or the tab bar).
+ * A part taller than that space can be scrolled through, but not past its ends.
+ */
+function keepOnScreen(): void {
+  if (!running || document.body.style.overflow === "hidden") return; // Ground me or a sheet is open
+  const target = STOPS[running.index]?.target() ?? null;
+  if (!visible(target) || pinned(target)) return;
+  const box = target.getBoundingClientRect();
+  const card = running.card.getBoundingClientRect();
+  const railTop =
+    document.querySelector(".rail")?.getBoundingClientRect().top ?? window.innerHeight;
+  const margin = 8; // room for the highlight's outline
+  const top = (running.cardAtTop ? card.bottom : headerBottom()) + margin;
+  const bottom = (running.cardAtTop ? railTop : card.top) - margin;
+  let shift = 0;
+  if (box.height <= bottom - top) {
+    if (box.top < top) shift = box.top - top;
+    else if (box.bottom > bottom) shift = box.bottom - bottom;
+  } else if (box.top > top) shift = box.top - top;
+  else if (box.bottom < bottom) shift = box.bottom - bottom;
+  if (Math.abs(shift) >= 1) window.scrollBy(0, shift);
+}
+
+/** After any scroll, resize or change on screen: move the highlight, then hold it on screen. */
+function follow(): void {
+  reposition();
+  keepOnScreen();
 }
 
 function headerBottom(): number {
@@ -160,8 +301,7 @@ function headerBottom(): number {
  * always on screen, and the card goes at the other end from them.
  */
 function placeFor(target: HTMLElement): boolean {
-  const fixed = target.closest("header, .rail") !== null;
-  if (!fixed) {
+  if (!pinned(target)) {
     target.scrollIntoView?.({ block: "start" });
     window.scrollBy(0, -(headerBottom() + 16));
   }
@@ -214,7 +354,7 @@ function goTo(index: number): void {
         if (running && STOPS[running.index] === stop) drawCard(stop, true);
       });
     }
-    if (visible(stop.target())) break;
+    if (reachable(stop)) break;
     running.cleanUp?.();
     running.cleanUp = null;
   }
@@ -225,7 +365,28 @@ function goTo(index: number): void {
   const stop = STOPS[stopIndex]!;
   running.cardAtTop = placeFor(stop.target()!);
   drawCard(stop, false);
+  glide(running.ring, stop.target()!);
   reposition();
+}
+
+/**
+ * Let the highlight slide to the next stop, then go back to following scrolls instantly. Moving
+ * between the page and the fixed header or tab bar changes how its position is measured, so first
+ * restate where it is now in the new way, or it would jump before sliding.
+ */
+function glide(ring: HTMLElement, next: HTMLElement): void {
+  const fixed = pinned(next);
+  if ((ring.style.position === "fixed") !== fixed) {
+    const now = ring.getBoundingClientRect();
+    Object.assign(ring.style, {
+      position: fixed ? "fixed" : "absolute",
+      top: `${now.top + (fixed ? 0 : window.scrollY)}px`,
+      left: `${now.left + (fixed ? 0 : window.scrollX)}px`,
+    });
+    void ring.offsetWidth; // apply that before the slide starts
+  }
+  ring.classList.add("glide");
+  window.setTimeout(() => ring.classList.remove("glide"), 300);
 }
 
 function nextStop(): void {
@@ -242,19 +403,19 @@ export function startTour(): void {
   card.setAttribute("role", "dialog");
   card.setAttribute("aria-label", "Tour of the app");
   card.setAttribute("aria-live", "polite");
-  layer.append(ring, card);
-  document.body.appendChild(layer);
+  layer.appendChild(card);
+  document.body.append(ring, layer);
   running = {
     layer,
     ring,
     card,
     index: 0,
     cleanUp: null,
-    timer: window.setInterval(reposition, 250),
+    timer: window.setInterval(follow, 250),
     cardAtTop: false,
   };
-  window.addEventListener("resize", reposition);
-  window.addEventListener("scroll", reposition, true);
+  window.addEventListener("resize", follow);
+  window.addEventListener("scroll", follow, true);
   goTo(0);
 }
 
@@ -264,9 +425,10 @@ export function endTour(finished: boolean, { quiet = false } = {}): void {
   const from = running.card.querySelector(".primary")?.getBoundingClientRect() ?? null;
   running.cleanUp?.();
   window.clearInterval(running.timer);
-  window.removeEventListener("resize", reposition);
-  window.removeEventListener("scroll", reposition, true);
+  window.removeEventListener("resize", follow);
+  window.removeEventListener("scroll", follow, true);
   running.layer.remove();
+  running.ring.remove();
   running = null;
   if (quiet) return;
   if (finished) {
@@ -285,7 +447,7 @@ export function offerTour(): void {
       el(
         "p",
         "sub",
-        "About a minute. It shows you each main part of the app and lets you try a couple of them with practice examples. You can stop it at any point.",
+        "About a minute. It shows you each main part of the app with a quick practice at each one. You can stop it at any point.",
       ),
     );
     const go = button("Show me around", "btn primary wide", () => {

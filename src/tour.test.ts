@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { initGround } from "./ground.js";
 import { initNav } from "./nav.js";
 import { openWelcome } from "./onboarding.js";
-import { initSheets } from "./overlay.js";
+import { closeSheet, initSheets } from "./overlay.js";
+import { renderPlaybooks } from "./playbooks.js";
 import { openSetup } from "./setup.js";
 import { state } from "./store.js";
 import { initToday, renderToday } from "./today.js";
@@ -25,6 +26,15 @@ const button = (within: string, label: string) => {
 };
 const practiceCheck = () =>
   document.querySelector<HTMLButtonElement>('[aria-label="Mark done: Tick this off to try it"]');
+const practice = () => document.getElementById("tourPractice");
+
+/** Press whichever way forward the card offers. */
+function advance(): void {
+  const forward = Array.from(document.querySelectorAll<HTMLElement>(".tour-card button")).find(
+    (b) => /Next|Finish|Skip this step/.test(b.textContent ?? ""),
+  );
+  forward!.click();
+}
 
 /**
  * jsdom lays nothing out, so say an element is on screen unless it's hidden the way the app hides
@@ -63,6 +73,7 @@ beforeEach(() => {
   initGround();
   initToday();
   renderToday();
+  renderPlaybooks();
 });
 
 afterEach(() => {
@@ -92,7 +103,7 @@ describe("the first open", () => {
 });
 
 describe("going through the tour", () => {
-  it("has a practice task, Ground me to try, and ends in a celebration with nothing left behind", () => {
+  it("has a practice at every stop, and ends in a celebration with nothing left behind", () => {
     startTour();
     expect(cardTitle()).toBe("Today");
     expect(practiceCheck()).not.toBeNull();
@@ -115,13 +126,40 @@ describe("going through the tour", () => {
     expect(toastText()).toContain("You know where it is now.");
     expect(card()?.textContent).toContain("always here at the bottom");
 
-    for (const title of ["Talk", "Plan", "Care", "Setup"]) {
-      button(".tour-card", "Next").click();
-      expect(cardTitle()).toBe(title);
-    }
+    button(".tour-card", "Next").click();
+    expect(cardTitle()).toBe("Talk");
+    button("#tourPractice", "Add a task: call the pharmacy").click();
+    expect(practice()?.textContent).toContain("Added task: Call the pharmacy (practice)");
+    expect(toastText()).toContain("That's how you ask Talk");
+    expect(state.tasks).toEqual([]);
+    expect(state.chat).toEqual([]);
+
+    button(".tour-card", "Next").click();
+    expect(cardTitle()).toBe("Plan");
+    button("#playbooks", "Walk me through it").click();
+    vi.advanceTimersByTime(300);
+    document.getElementById("gClose")!.click();
+    vi.advanceTimersByTime(300);
+    expect(toastText()).toContain("One step at a time.");
+
+    button(".tour-card", "Next").click();
+    expect(cardTitle()).toBe("Care");
+    button("#tourPractice", "I need a refill").click();
+    expect(practice()?.textContent).toContain("I'd like to request a refill");
+    expect(toastText()).toContain("The hardest sentence is written");
+
+    button(".tour-card", "Next").click();
+    expect(cardTitle()).toBe("Setup");
+    openSetup();
+    vi.advanceTimersByTime(300);
+    closeSheet();
+    vi.advanceTimersByTime(1000);
+    expect(toastText()).toContain("where the settings are");
+
     button(".tour-card", "Finish").click();
     expect(card()).toBeNull();
     expect(document.querySelector(".tour")).toBeNull();
+    expect(document.querySelector(".tour-ring")).toBeNull();
     expect(toastText()).toContain("You're all set.");
   });
 
@@ -136,16 +174,41 @@ describe("going through the tour", () => {
   it("leaves out Plan and Care in Simple mode, where they're hidden", () => {
     document.body.classList.add("simple");
     startTour();
-    const titles = [cardTitle()];
-    button(".tour-card", "Skip this step").click();
-    titles.push(cardTitle());
-    button(".tour-card", "Skip this step").click();
-    while (card()?.textContent?.includes("Next")) {
+    const titles: (string | null | undefined)[] = [];
+    while (card()) {
       titles.push(cardTitle());
-      button(".tour-card", "Next").click();
+      advance();
     }
-    titles.push(cardTitle());
     expect(titles).toEqual(["Today", "Ground me", "Talk", "Setup"]);
+  });
+});
+
+describe("scrolling during the tour", () => {
+  it("only scrolls as far as keeps the practice between the header and the card", () => {
+    // Pretend layout: the practice moves with the page; the header, card and tab bar don't.
+    let scrollY = 0;
+    window.scrollBy = ((_x: number, y: number) => {
+      scrollY += y;
+    }) as typeof window.scrollBy;
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: Element,
+    ) {
+      if (this.id === "tourPractice") return new DOMRect(0, 100 - scrollY, 300, 120);
+      if (this.matches("header")) return new DOMRect(0, 0, 300, 55);
+      if (this.classList.contains("tour-card")) return new DOMRect(0, 480, 300, 180);
+      if (this.classList.contains("rail")) return new DOMRect(0, 740, 300, 72);
+      return new DOMRect(0, 0, 0, 0);
+    });
+    const practiceTop = () => 100 - scrollY;
+    startTour();
+
+    scrollY = 2000; // scrolled far down
+    window.dispatchEvent(new Event("scroll"));
+    expect(practiceTop()).toBe(55 + 8); // held just under the header
+
+    scrollY = -2000; // scrolled far up
+    window.dispatchEvent(new Event("scroll"));
+    expect(practiceTop() + 120).toBe(480 - 8); // held just above the card
   });
 });
 
