@@ -14,12 +14,13 @@ import { downloadMedicationCalendar } from "./reminders.js";
 import { Signals } from "./signals.js";
 import { save, state, storageWorks, subscribe } from "./store.js";
 import { finishedToday, taskHistory, taskProgress, todaysTasks } from "./taskStatus.js";
-import { fmtTime, toMins, todayKey } from "./time.js";
+import { dayFromKey, fmtTime, toMins, todayKey } from "./time.js";
 import { toast } from "./toast.js";
 import type { Medication, RoutineStep, Task } from "./types.js";
 import { removeWithUndo } from "./undo.js";
 import { viewerSample } from "./viewerClaude.js";
 import { desktopApp } from "./desktop.js";
+import { openWeek, weekLines } from "./week.js";
 
 let checkinSkipped = false;
 /** True once claude.ai has offered the visitor's own Claude, so Talk can actually reply. */
@@ -451,8 +452,7 @@ function dayLabel(day: string): string {
   yesterday.setDate(today.getDate() - 1);
   if (day === todayKey(today)) return "Today";
   if (day === todayKey(yesterday)) return "Yesterday";
-  const [year, month, date] = day.split("-").map(Number);
-  return new Date(year ?? 0, (month ?? 1) - 1, date ?? 1).toLocaleDateString(undefined, {
+  return dayFromKey(day).toLocaleDateString(undefined, {
     weekday: "long",
     month: "long",
     day: "numeric",
@@ -693,12 +693,16 @@ function renderNotices(): void {
   }
 }
 
-/** "Last 7 days: grounded yourself 3 times · 1 call" under the date, hidden until there's one. */
+/**
+ * "Last 7 days: grounded yourself 3 times · 1 call" under the date, and the button to look back on
+ * the week. Each is hidden until there's something to show.
+ */
 function renderCalmTally(): void {
   const line = $("#calmTally");
   const text = calmTallyText(calmTally());
   line.textContent = text;
   line.classList.toggle("hide", !text);
+  $("#weekBtn").classList.toggle("hide", weekLines().length === 0);
 }
 
 export function renderToday(): void {
@@ -718,6 +722,7 @@ export function initToday(): void {
   $("#addMedBtn").onclick = () => openMedForm();
   $("#addTaskBtn").onclick = openAddTask;
   $("#addNoteBtn").onclick = () => openAddNote();
+  $("#weekBtn").onclick = openWeek;
   $("#skipCheckin").onclick = () => {
     checkinSkipped = true;
     renderCheckin();

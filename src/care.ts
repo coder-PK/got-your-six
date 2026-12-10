@@ -16,6 +16,9 @@ import type { Medication, Provider, ProviderRole } from "./types.js";
  * screen when they pick up.
  */
 
+/** What's logged when a call didn't connect, in place of a note about what was said. */
+export const COULD_NOT_GET_THROUGH = "Couldn't get through";
+
 export interface CallReason {
   id: string;
   label: string;
@@ -909,7 +912,7 @@ function drawAfter(): void {
       who: provider.name,
       reason: logReason,
       spokeTo: "",
-      outcome: "Couldn't get through",
+      outcome: COULD_NOT_GET_THROUGH,
     });
     save();
     drawWho();

@@ -2114,3 +2114,29 @@ body.simple .full-only {
     transition: none;
   }
 }
+
+/* ---------- "Your last 7 days" ---------- */
+.week-btn {
+  margin-top: 12px;
+}
+.week-heading {
+  margin: 20px 0 10px;
+}
+.week-lines {
+  list-style: none;
+  margin: 0 0 18px;
+  padding: 0;
+  font-size: 16.5px;
+}
+.week-lines li {
+  overflow-wrap: anywhere;
+  padding: 11px 0;
+  border-top: 1px solid var(--line);
+}
+.week-lines small {
+  display: block;
+  margin-top: 2px;
+  font-size: 13.5px;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}

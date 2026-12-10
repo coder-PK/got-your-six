@@ -2,6 +2,19 @@ export function todayKey(d: Date = new Date()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+/** "YYYY-MM-DD" back to a date, at midnight where the person is. */
+export function dayFromKey(key: string): Date {
+  const [year, month, day] = key.split("-").map(Number);
+  return new Date(year ?? 0, (month ?? 1) - 1, day ?? 1);
+}
+
+/** Today and the six days before it, oldest first. */
+export function lastSevenDays(now: Date = new Date()): string[] {
+  return Array.from({ length: 7 }, (_, i) =>
+    todayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + i)),
+  );
+}
+
 export function toMins(hhmm: string): number {
   const [h, m] = hhmm.split(":");
   return Number(h) * 60 + Number(m);
