@@ -183,6 +183,31 @@ describe("going through the tour", () => {
   });
 });
 
+describe("what Talk runs on", () => {
+  const finishTalkPractice = () => {
+    startTour();
+    advance();
+    advance();
+    button("#tourPractice", "Add a task: call the pharmacy").click();
+    return card()?.textContent;
+  };
+  const host = window as unknown as { claude?: unknown };
+  afterEach(() => {
+    delete host.claude;
+  });
+
+  it("names the person's Lumen key on the website", () => {
+    expect(finishTalkPractice()).toContain("your own free Lumen key");
+  });
+
+  it("names the person's Claude account on claude.ai, where there's no key", () => {
+    host.claude = { use: () => Promise.resolve(null) };
+    const text = finishTalkPractice();
+    expect(text).toContain("your own Claude account");
+    expect(text).not.toContain("Lumen");
+  });
+});
+
 describe("scrolling during the tour", () => {
   it("only scrolls as far as keeps the practice between the header and the card", () => {
     // Pretend layout: the practice moves with the page; the header, card and tab bar don't.

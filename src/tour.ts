@@ -12,6 +12,7 @@ import { isGroundOpen } from "./ground.js";
 import { show, type ViewName } from "./nav.js";
 import { closeSheet, isSheetOpen, openSheet } from "./overlay.js";
 import { toast } from "./toast.js";
+import { insideClaude } from "./viewerClaude.js";
 
 interface TourStop {
   /** The tab to open first. */
@@ -22,8 +23,8 @@ interface TourStop {
   text: string;
   /** A hands-on example: set it up, call `done` once it's been tried, and return a clean-up. */
   example?: (done: () => void) => () => void;
-  /** The card's text once the example is done. */
-  doneText?: string;
+  /** The card's text once the example is done; a function when it depends on where the app runs. */
+  doneText?: string | (() => string);
 }
 
 const FINISHED = "You're all set. Ground me is always at the bottom if you need it.";
@@ -64,11 +65,11 @@ function practiceTask(done: () => void): () => void {
   return () => block.remove();
 }
 
-/** Talk's practice: a pretend request and reply. Nothing goes to Lumen and nothing is added. */
+/** Talk's practice: a pretend request and reply. Nothing is sent and nothing is added. */
 function practiceTalk(done: () => void): () => void {
   const block = practiceBlock("#view-talk", $("#thread"));
   block.appendChild(
-    el("p", "sub", "Practice only: nothing is sent to Lumen and nothing is added to your list."),
+    el("p", "sub", "Practice only: nothing is sent anywhere and nothing is added to your list."),
   );
   const request = "Add a task: call the pharmacy";
   const example = el("button", "talk-example", request);
@@ -178,8 +179,8 @@ export const STOPS: TourStop[] = [
     title: "Talk",
     text: "A chat that can add tasks and medications for you when you ask. Try it: tap the practice request.",
     example: practiceTalk,
-    doneText:
-      "For real, Talk runs on your own free Lumen key from the University of Illinois, and what it adds shows up on Today.",
+    doneText: () =>
+      `For real, Talk runs on ${insideClaude() ? "your own Claude account" : "your own free Lumen key from the University of Illinois"}, and what it adds shows up on Today.`,
   },
   {
     view: "plan",
@@ -325,7 +326,8 @@ function drawCard(stop: TourStop, exampleDone: boolean): void {
     el("h3", undefined, stop.title),
     el("span", "tour-count", `${index + 1} of ${STOPS.length}`),
   );
-  card.append(head, el("p", undefined, exampleDone && stop.doneText ? stop.doneText : stop.text));
+  const doneText = typeof stop.doneText === "function" ? stop.doneText() : stop.doneText;
+  card.append(head, el("p", undefined, exampleDone && doneText ? doneText : stop.text));
 
   const actions = el("div", "tour-actions");
   actions.appendChild(button("Skip tour", "btn small ghost", () => endTour(false)));
