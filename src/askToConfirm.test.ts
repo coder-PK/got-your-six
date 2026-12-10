@@ -78,6 +78,8 @@ describe("removing a medication", () => {
   it("asks inside the app, and Keep leaves it", async () => {
     removeMed();
     expect(sheet()).toContain("Remove Morning pill?");
+    // Removing it here can't stop an alert already added to the phone's calendar.
+    expect(sheet()).toContain("delete its alerts there as well");
     sheetButton("Keep").click();
     await Promise.resolve();
     expect(state.meds).toHaveLength(1);

@@ -210,7 +210,7 @@ function renderMeds(): void {
       const yes = await askToConfirm({
         title: `Remove ${med.name}?`,
         detail:
-          "It comes off your list and stops reminding you. Its history of taken doses goes too.",
+          "It comes off your list and this app stops reminding you. Its history of taken doses goes too. If you added it to your phone's calendar, delete its alerts there as well, or they'll keep going off.",
         confirmLabel: "Remove",
       });
       if (!yes) return;
@@ -233,7 +233,7 @@ function renderMeds(): void {
     el(
       "div",
       "foot",
-      "A calendar alert still goes off when this app is closed. Open the file that downloads to add them.",
+      "A calendar alert still goes off when this app is closed. Open the file that downloads to add them. If you later remove a medication or change its times here, delete the old alert in your calendar too.",
     ),
   );
 }
