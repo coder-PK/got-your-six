@@ -778,6 +778,7 @@ header {
   display: flex;
 }
 .sheet {
+  position: relative;
   background: var(--bg);
   width: 100%;
   max-width: 640px;
@@ -795,6 +796,15 @@ header {
 .sheet .close {
   float: right;
   margin: -2px -2px 8px 12px;
+}
+/* Sticks exactly where it starts (its own -2px margin, measured from the sheet's padding), so it
+   doesn't shift when the sheet scrolls. The halo keeps passing text from touching it. */
+.sheet .close-stays {
+  position: sticky;
+  top: -2px;
+  z-index: 1;
+  background: var(--bg);
+  box-shadow: 0 0 0 5px var(--bg);
 }
 .sheet section {
   margin-top: 22px;
@@ -2077,7 +2087,7 @@ body.simple .full-only {
 .tour {
   position: fixed;
   inset: 0;
-  z-index: 90;
+  z-index: 92; /* above the highlight and its dimming, which would grey the card out */
   pointer-events: none;
 }
 /* The highlight sits in the page (absolute) so it scrolls with what it highlights, with no lag;
@@ -2097,6 +2107,49 @@ body.simple .full-only {
     width 0.25s ease,
     height 0.25s ease;
 }
+/* Marks the one thing to press at each stop. It lets the tap through to it. */
+.tour-tap {
+  position: absolute;
+  z-index: 91;
+  pointer-events: none;
+  border: 2px solid var(--signal);
+  border-radius: 12px;
+  animation: tap-here 1.6s ease-out infinite;
+}
+.tour-tap[hidden] {
+  display: none;
+}
+.tour-tap span {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translate(-50%, -84%);
+  padding: 2px 10px;
+  border-radius: 99px;
+  background: var(--signal);
+  color: var(--bg);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.tour-tap-below span {
+  top: 100%;
+  transform: translate(-50%, -16%);
+}
+@keyframes tap-here {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--signal) 55%, transparent);
+  }
+  70%,
+  to {
+    box-shadow: 0 0 0 12px transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour-tap {
+    animation: none;
+  }
+}
 .tour-card {
   position: fixed;
   left: 50%;
@@ -2112,6 +2165,27 @@ body.simple .full-only {
 }
 .tour-card.tour-card-top {
   bottom: auto;
+}
+/* Inside the garden, the card sits over its sheet, with no tab bar to clear. */
+.tour-over {
+  z-index: 130;
+}
+.tour-over .tour-card {
+  bottom: calc(12px + env(safe-area-inset-bottom));
+}
+.bloom-key {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 12px;
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+  font-size: 14px;
+}
+.bloom-key li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 .tour-card p {
   margin: 6px 0 14px;
@@ -2135,6 +2209,9 @@ body.simple .full-only {
   display: flex;
   justify-content: space-between;
   gap: 10px;
+}
+.tour-actions > :only-child {
+  margin-left: auto;
 }
 @media (prefers-reduced-motion: reduce) {
   .tour-ring.glide {
@@ -2196,6 +2273,13 @@ body.simple .full-only {
   color: var(--ink);
   font-weight: 600;
   box-shadow: var(--shadow);
+}
+.week-example {
+  margin: 12px 0 0;
+  padding: 9px 14px;
+  border-radius: 12px;
+  background: var(--signal-soft);
+  color: var(--ink);
 }
 .week-view {
   margin-top: 14px;

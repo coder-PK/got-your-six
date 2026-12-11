@@ -126,6 +126,8 @@ describe("looking back from Today", () => {
     initToday();
     weekButton().click();
     expect(sheetText()).toContain("Your last 7 days");
+    // Only the tour's example says it isn't the person's own.
+    expect(sheetText()).not.toContain("An example garden");
     expect(document.querySelector(".week-tiles")?.textContent).toContain("3tasks finished");
     expect(sheetText()).toContain("The refill is ready. Bring your ID when you pick it up.");
     expect(sheetText()).toContain("Dana, Sample Pharmacy · Tuesday");

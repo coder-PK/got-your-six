@@ -723,7 +723,7 @@ export function initToday(): void {
   $("#addMedBtn").onclick = () => openMedForm();
   $("#addTaskBtn").onclick = openAddTask;
   $("#addNoteBtn").onclick = () => openAddNote();
-  $("#weekBtn").onclick = openWeek;
+  $("#weekBtn").onclick = () => openWeek();
   $("#skipCheckin").onclick = () => {
     checkinSkipped = true;
     renderCheckin();

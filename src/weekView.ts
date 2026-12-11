@@ -7,7 +7,9 @@
  */
 import { el } from "./dom.js";
 import { openSheet } from "./overlay.js";
+import { state } from "./store.js";
 import { dayFromKey, todayKey } from "./time.js";
+import type { AppState } from "./types.js";
 import {
   callNotes,
   dayName,
@@ -107,6 +109,23 @@ function bloomIcon(kind: ThingKind): HTMLElement {
   return icon;
 }
 
+/** What each bloom stands for, for the tour. */
+export function bloomKey(): HTMLElement {
+  const meanings: [ThingKind, string][] = [
+    ["task", "A task done"],
+    ["dose", "A dose taken"],
+    ["grounded", "A Ground me"],
+    ["call", "A call"],
+  ];
+  const key = el("ul", "bloom-key");
+  for (const [kind, meaning] of meanings) {
+    const item = el("li");
+    item.append(bloomIcon(kind), el("span", undefined, meaning));
+    key.appendChild(item);
+  }
+  return key;
+}
+
 /** What the chosen day held, said in words beside the same pictures. */
 function drawDay(card: HTMLElement, { day, things }: WeekDay, now: Date): void {
   card.innerHTML = "";
@@ -124,7 +143,8 @@ function drawDay(card: HTMLElement, { day, things }: WeekDay, now: Date): void {
   card.appendChild(list);
 }
 
-function garden(days: WeekDay[], now: Date): HTMLElement[] {
+function garden(days: WeekDay[], now: Date): HTMLElement {
+  const plot = el("div", "garden-plot");
   const scene = el("div", "garden");
   const card = el("div", "garden-day");
   card.setAttribute("aria-live", "polite");
@@ -147,7 +167,8 @@ function garden(days: WeekDay[], now: Date): HTMLElement[] {
   });
   // Start on the latest day that has something to say.
   choose(Math.max(0, days.map((entry) => entry.things.length > 0).lastIndexOf(true)));
-  return [scene, card];
+  plot.append(scene, card);
+  return plot;
 }
 
 function totalTiles(totals: WeekTotal[]): HTMLElement {
@@ -206,16 +227,18 @@ function drawWeek(view: HTMLElement, days: WeekDay[], notes: CallNote[], now: Da
         ? "Everything you did grew something. Tap a day to see what."
         : "A quiet week. Those are fine too.",
     ),
-    ...garden(days, now),
+    garden(days, now),
   );
   if (totals.length) view.append(el("h3", "week-heading", "What you did"), totalTiles(totals));
   if (notes.length)
     view.append(el("h3", "week-heading", "What you were told on calls"), noteBubbles(notes));
 }
 
-export function openWeek(): void {
+/** Opens the person's own garden, or an `example` one that says it isn't theirs. */
+export function openWeek(example?: AppState): void {
+  const from = example ?? state;
   const now = new Date();
-  const weeks = monthWeeks(now);
+  const weeks = monthWeeks(now, from);
   const newest = weeks.length - 1;
   openSheet((sheet) => {
     const title = el("h2", "", "Your last 7 days");
@@ -238,7 +261,7 @@ export function openWeek(): void {
     };
     const showWeek = (week: number) => {
       start(week === newest ? "Your last 7 days" : weekRange(weeks[week]!));
-      drawWeek(view, weeks[week]!, callNotes(now, newest - week), now);
+      drawWeek(view, weeks[week]!, callNotes(now, newest - week, from), now);
     };
     const showMonth = () => {
       start("Your last 4 weeks");
@@ -254,10 +277,14 @@ export function openWeek(): void {
         view.prepend(back);
         back.focus({ preventScroll: true });
       });
-      view.append(
+      const plot = el("div", "meadow-plot");
+      plot.append(
         count,
         el("p", "sub week-intro", "Each hill is a week. Tap one to visit its garden."),
         scene,
+      );
+      view.append(
+        plot,
         el("h3", "week-heading", "What you did"),
         totalTiles(totalsOf(weeks.flat())),
       );
@@ -276,11 +303,12 @@ export function openWeek(): void {
       return choice;
     });
     switcher.append(...choices);
-    sheet.append(
-      switcher,
-      view,
-      el("p", "foot", "This only counts what you did, never what you didn't."),
-    );
+    sheet.appendChild(switcher);
+    if (example)
+      sheet.appendChild(
+        el("p", "sub week-example", "An example garden. Yours starts with the first thing you do."),
+      );
+    sheet.append(view, el("p", "foot", "This only counts what you did, never what you didn't."));
     choices[0]!.click();
   });
 }

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { initGround } from "./ground.js";
 import { initNav } from "./nav.js";
 import { openWelcome } from "./onboarding.js";
-import { closeSheet, initSheets } from "./overlay.js";
+import { closeSheet, initSheets, isSheetOpen } from "./overlay.js";
 import { renderPlaybooks } from "./playbooks.js";
 import { openSetup } from "./setup.js";
 import { state } from "./store.js";
@@ -64,6 +64,8 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = () => {};
   state.tasks = [];
   state.meds = [];
+  state.grounded = [];
+  state.calllog = [];
   state.sample = false;
   state.settings.celebrations = true;
   state.settings.hideGettingStarted = true;
@@ -149,7 +151,30 @@ describe("going through the tour", () => {
     expect(toastText()).toContain("The hardest sentence is written");
 
     button(".tour-card", "Next").click();
+    expect(cardTitle()).toBe("Your garden");
+    button("#tourPractice", "Look back on your week").click();
+
+    // Opening the garden takes the highlight and the card inside it.
+    expect(cardTitle()).toBe("What grows");
+    expect(document.querySelector("#sheet")?.textContent).toContain("An example garden.");
+    expect(document.querySelector(".tour-ring")?.parentElement?.id).toBe("sheet");
+    expect(document.querySelector(".tour")?.classList.contains("tour-over")).toBe(true);
+    expect(card()?.textContent).toContain("A dose taken");
+    document.querySelectorAll<HTMLElement>(".plant")[4]!.click();
+    expect(card()?.textContent).toContain("Nothing here counts what you missed.");
+
+    button(".tour-card", "Next").click();
+    expect(cardTitle()).toBe("The meadow");
+    button("#sheet", "4 weeks").click();
+    expect(card()?.textContent).toContain("Each hill is a week");
+    // The example is never mixed into the person's own data.
+    expect([state.tasks, state.meds, state.grounded, state.calllog]).toEqual([[], [], [], []]);
+
+    button(".tour-card", "Next").click();
     expect(cardTitle()).toBe("Setup");
+    expect(practice()).toBeNull();
+    expect(isSheetOpen()).toBe(false);
+    expect(document.querySelector(".tour-ring")?.parentElement).toBe(document.body);
     openSetup();
     vi.advanceTimersByTime(300);
     closeSheet();
@@ -163,6 +188,47 @@ describe("going through the tour", () => {
     expect(toastText()).toContain("You're all set.");
   });
 
+  describe("inside the garden", () => {
+    const openGarden = () => {
+      startTour();
+      while (cardTitle() !== "Your garden") advance();
+      button("#tourPractice", "Look back on your week").click();
+    };
+
+    it("goes on to Setup if the garden is closed early", () => {
+      openGarden();
+      button("#sheet", "Close").click();
+      vi.advanceTimersByTime(300);
+      expect(cardTitle()).toBe("Setup");
+    });
+
+    it("gets out of the way of Ground me, then carries on", () => {
+      openGarden();
+      button("#sheet", "Ground me").click();
+      expect(document.querySelector(".tour")?.classList.contains("tour-over")).toBe(false);
+      vi.advanceTimersByTime(1000);
+      expect(cardTitle()).toBe("What grows");
+      document.getElementById("gClose")!.click();
+      vi.advanceTimersByTime(300);
+      expect(cardTitle()).toBe("Setup");
+    });
+
+    it("moves on to the meadow if someone taps 4 weeks first", () => {
+      openGarden();
+      button("#sheet", "4 weeks").click();
+      vi.advanceTimersByTime(10);
+      expect(cardTitle()).toBe("The meadow");
+      expect(card()?.textContent).toContain("Each hill is a week");
+    });
+
+    it("closes the example when the tour is skipped", () => {
+      openGarden();
+      button(".tour-card", "Skip tour").click();
+      expect(isSheetOpen()).toBe(false);
+      expect(document.querySelector(".tour-ring")).toBeNull();
+    });
+  });
+
   it("can be skipped at any stop, taking the practice task with it", () => {
     startTour();
     button(".tour-card", "Skip tour").click();
@@ -171,7 +237,7 @@ describe("going through the tour", () => {
     expect(toastText()).toContain("any time from Setup");
   });
 
-  it("leaves out Plan and Care in Simple mode, where they're hidden", () => {
+  it("leaves out Plan, Care and the garden in Simple mode, where they're hidden", () => {
     document.body.classList.add("simple");
     startTour();
     const titles: (string | null | undefined)[] = [];
@@ -180,6 +246,92 @@ describe("going through the tour", () => {
       advance();
     }
     expect(titles).toEqual(["Today", "Ground me", "Talk", "Setup"]);
+  });
+});
+
+describe('the "Tap" mark', () => {
+  const mark = () => document.querySelector<HTMLElement>(".tour-tap")!;
+  /** Give each thing its own place on screen, and find the one the mark surrounds. */
+  const marked = () => {
+    const things = Array.from(document.querySelectorAll<HTMLElement>("button, summary"));
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: Element,
+    ) {
+      return new DOMRect(0, (things.indexOf(this as HTMLElement) + 1) * 100, 50, 50);
+    });
+    window.dispatchEvent(new Event("resize"));
+    if (mark().hidden) return null;
+    return things[Math.round((parseFloat(mark().style.top) + 1) / 100) - 1];
+  };
+
+  it("points at what to press on the page, and goes away once it's been tried", () => {
+    startTour();
+    expect(marked()).toBe(practiceCheck());
+    practiceCheck()!.click();
+    expect(marked()).toBeNull();
+
+    button(".tour-card", "Next").click();
+    expect(marked()?.id).toBe("groundBtn");
+    // Close isn't marked until there's been a moment to breathe along.
+    document.getElementById("groundBtn")!.click();
+    vi.advanceTimersByTime(1000);
+    expect(marked()).toBeNull();
+    vi.advanceTimersByTime(5000);
+    expect(marked()?.id).toBe("gClose");
+    expect(mark().parentElement?.id).toBe("ground");
+    document.getElementById("gClose")!.click();
+    vi.advanceTimersByTime(300);
+    expect(marked()).toBeNull();
+    advance();
+    expect(marked()?.className).toBe("talk-example");
+  });
+
+  it("points at a playbook, its walk-through once it's open, then Close", () => {
+    startTour();
+    while (cardTitle() !== "Plan") advance();
+    expect(marked()?.tagName).toBe("SUMMARY");
+    document.querySelector<HTMLDetailsElement>("#playbooks .pb")!.open = true;
+    expect(marked()?.textContent).toBe("Walk me through it");
+    marked()!.click();
+    expect(marked()?.id).toBe("gClose");
+  });
+
+  it("points at Setup, then its Close button, then leaves only Finish", () => {
+    startTour();
+    while (cardTitle() !== "Setup") advance();
+    expect(marked()?.id).toBe("setupBtn");
+    openSetup();
+    expect(marked()?.textContent).toBe("Close");
+    expect(marked()?.closest("#sheet")).not.toBeNull();
+    vi.advanceTimersByTime(300);
+    marked()!.click();
+    vi.advanceTimersByTime(300);
+    expect(marked()).toBeNull();
+    const choices = Array.from(document.querySelectorAll(".tour-card button"));
+    expect(choices.map((choice) => choice.textContent)).toEqual(["Finish"]);
+  });
+
+  it("points at a day, then at 4 weeks, inside the garden", () => {
+    startTour();
+    while (cardTitle() !== "Your garden") advance();
+    button("#tourPractice", "Look back on your week").click();
+    const day = marked()!;
+    expect(day.classList.contains("plant")).toBe(true);
+    expect(day.getAttribute("aria-pressed")).toBe("false");
+    expect(mark().parentElement?.id).toBe("sheet");
+    day.click();
+    expect(marked()).toBeNull();
+
+    button(".tour-card", "Next").click();
+    expect(marked()?.textContent).toBe("4 weeks");
+    button("#sheet", "4 weeks").click();
+    expect(marked()).toBeNull();
+  });
+
+  it("is gone when the tour ends", () => {
+    startTour();
+    button(".tour-card", "Skip tour").click();
+    expect(document.querySelector(".tour-tap")).toBeNull();
   });
 });
 
@@ -205,6 +357,20 @@ describe("what Talk runs on", () => {
     const text = finishTalkPractice();
     expect(text).toContain("your own Claude account");
     expect(text).not.toContain("Lumen");
+  });
+});
+
+describe("layers", () => {
+  it("keeps the card above the dimming, and both below Ground me", () => {
+    const style = document.createElement("style");
+    style.textContent = readFileSync("src/styles.css", "utf8");
+    document.body.appendChild(style);
+    startTour();
+    const layer = (selector: string) =>
+      Number(getComputedStyle(document.querySelector(selector)!).zIndex);
+    expect(layer(".tour")).toBeGreaterThan(layer(".tour-ring"));
+    expect(layer(".tour")).toBeGreaterThan(layer(".tour-tap"));
+    expect(layer(".tour")).toBeLessThan(layer("#ground"));
   });
 });
 
@@ -238,6 +404,21 @@ describe("scrolling during the tour", () => {
 });
 
 describe("Setup", () => {
+  it("opens at the top, even after another sheet was scrolled", () => {
+    // Like a browser: a sheet that isn't showing ignores being scrolled.
+    const sheet = document.querySelector<HTMLElement>("#sheet")!;
+    let scrolledTo = 171;
+    Object.defineProperty(sheet, "scrollTop", {
+      configurable: true,
+      get: () => scrolledTo,
+      set: (value: number) => {
+        if (document.querySelector("#sheetBg")!.classList.contains("open")) scrolledTo = value;
+      },
+    });
+    openSetup();
+    expect(scrolledTo).toBe(0);
+  });
+
   it("can start the tour again", () => {
     openSetup();
     button("#sheet", "Show me around").click();

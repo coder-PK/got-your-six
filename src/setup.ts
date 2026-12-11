@@ -334,6 +334,8 @@ function dataSection(): HTMLElement {
 export function openSetup(): void {
   openSheet((sheet) => {
     sheet.appendChild(el("h2", "", "Setup"));
+    // Setup is several screens long, so Close and Ground me stay in view while it scrolls.
+    sheet.querySelectorAll(".close").forEach((button) => button.classList.add("close-stays"));
 
     const you = section("Your name");
     you.appendChild(

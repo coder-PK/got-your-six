@@ -2,12 +2,13 @@
  * What happened in the last 7 days and the last 4 weeks, for "Look back on your week"
  * (src/weekView.ts).
  * Nothing is scored, compared or marked as missed, so a hard week never looks like a fail.
+ * Each function reads the person's own data unless it's given another `from`, as the tour does.
  */
 import { COULD_NOT_GET_THROUGH } from "./care.js";
 import { state } from "./store.js";
 import { finishedOn } from "./taskStatus.js";
 import { dayFromKey, lastSevenDays, todayKey } from "./time.js";
-import type { CallLogEntry } from "./types.js";
+import type { AppState, CallLogEntry } from "./types.js";
 
 /** A day names this many medications; with more, it says how many doses instead. */
 const NAMED_MEDS = 2;
@@ -56,9 +57,9 @@ const PRACTICE = "Practice call: ";
 const isPractice = (call: CallLogEntry) => call.reason.startsWith(PRACTICE);
 
 /** One week's calls, newest first. */
-function weekCalls(now: Date, weeksAgo: number): CallLogEntry[] {
+function weekCalls(now: Date, weeksAgo: number, from: AppState): CallLogEntry[] {
   const keys = lastSevenDays(now, weeksAgo);
-  return state.calllog.filter((call) => keys.includes(callDay(call))).reverse();
+  return from.calllog.filter((call) => keys.includes(callDay(call))).reverse();
 }
 
 /** How many of each kind of thing these days hold. Kinds with none are left out. */
@@ -100,8 +101,8 @@ function callText(call: CallLogEntry): string {
   return `${did} ${call.who}${about ? ` · ${about}` : ""}`;
 }
 
-function dosesOn(day: string): WeekThing[] {
-  const taken = state.meds.filter((med) => med.log[day]?.length);
+function dosesOn(day: string, from: AppState): WeekThing[] {
+  const taken = from.meds.filter((med) => med.log[day]?.length);
   if (!taken.length) return [];
   const count = taken.reduce((sum, med) => sum + (med.log[day]?.length ?? 0), 0);
   const text =
@@ -111,39 +112,43 @@ function dosesOn(day: string): WeekThing[] {
   return [{ kind: "dose", text, count }];
 }
 
-function groundedOn(day: string): WeekThing[] {
-  const count = state.grounded.filter((t) => todayKey(new Date(t)) === day).length;
+function groundedOn(day: string, from: AppState): WeekThing[] {
+  const count = from.grounded.filter((t) => todayKey(new Date(t)) === day).length;
   if (!count) return [];
   const text = count === 1 ? "Grounded yourself" : `Grounded yourself ${count} times`;
   return [{ kind: "grounded", text, count }];
 }
 
 /** All seven days of a week, oldest first, with what was done on each. */
-export function weekDays(now: Date = new Date(), weeksAgo = 0): WeekDay[] {
-  const calls = weekCalls(now, weeksAgo);
+export function weekDays(now: Date = new Date(), weeksAgo = 0, from: AppState = state): WeekDay[] {
+  const calls = weekCalls(now, weeksAgo, from);
   return lastSevenDays(now, weeksAgo).map((day) => ({
     day,
     things: [
-      ...state.tasks
+      ...from.tasks
         .filter((task) => task.done && finishedOn(task) === day)
         .map((task): WeekThing => ({ kind: "task", text: task.title, count: 1 })),
       ...calls
         .filter((call) => callDay(call) === day)
         .map((call): WeekThing => ({ kind: "call", text: callText(call), count: 1 })),
-      ...groundedOn(day),
-      ...dosesOn(day),
+      ...groundedOn(day, from),
+      ...dosesOn(day, from),
     ],
   }));
 }
 
 /** The last four weeks, oldest first. The last one is the same seven days as `weekDays(now)`. */
-export function monthWeeks(now: Date = new Date()): WeekDay[][] {
-  return Array.from({ length: WEEKS }, (_, i) => weekDays(now, WEEKS - 1 - i));
+export function monthWeeks(now: Date = new Date(), from: AppState = state): WeekDay[][] {
+  return Array.from({ length: WEEKS }, (_, i) => weekDays(now, WEEKS - 1 - i, from));
 }
 
 /** What was written down after a week's calls, with who said it and when. */
-export function callNotes(now: Date = new Date(), weeksAgo = 0): CallNote[] {
-  return weekCalls(now, weeksAgo)
+export function callNotes(
+  now: Date = new Date(),
+  weeksAgo = 0,
+  from: AppState = state,
+): CallNote[] {
+  return weekCalls(now, weeksAgo, from)
     .filter((call) => call.outcome && call.outcome !== COULD_NOT_GET_THROUGH)
     .map((call) => {
       const who = call.spokeTo ? `${call.spokeTo}, ${call.who}` : call.who;

@@ -3,7 +3,8 @@
  * what it's for, and a hands-on practice the person tries on the real screen. Nothing
  * moves on its own, "Skip tour" is always there, and nothing done in the tour is saved: practice
  * examples live only on the screen. Setup, the dark-mode button and Ground me stay usable
- * throughout, because the tour's dimming lets every tap through.
+ * throughout, because the tour's dimming lets every tap through. The garden opens in a sheet, so the
+ * highlight and the card follow the person into it and back out.
  */
 import { CALL_REASONS } from "./care.js";
 import { celebrate } from "./celebrate.js";
@@ -11,8 +12,10 @@ import { $, CHECK_ICON, el } from "./dom.js";
 import { isGroundOpen } from "./ground.js";
 import { show, type ViewName } from "./nav.js";
 import { closeSheet, isSheetOpen, openSheet } from "./overlay.js";
+import { buildSampleState } from "./sampleData.js";
 import { toast } from "./toast.js";
 import { insideClaude } from "./viewerClaude.js";
+import { bloomKey, openWeek } from "./weekView.js";
 
 interface TourStop {
   /** The tab to open first. */
@@ -22,9 +25,15 @@ interface TourStop {
   title: string;
   text: string;
   /** A hands-on example: set it up, call `done` once it's been tried, and return a clean-up. */
-  example?: (done: () => void) => () => void;
+  example: (done: () => void) => () => void;
+  /** The one thing to press for the example, marked "Tap" until it's done. */
+  tap: () => HTMLElement | null;
   /** The card's text once the example is done; a function when it depends on where the app runs. */
   doneText?: string | (() => string);
+  /** More to show under the card's text until the example is done. */
+  extra?: () => HTMLElement;
+  /** Shown inside the open example garden, and skipped when it isn't open. */
+  inGarden?: boolean;
 }
 
 const FINISHED = "You're all set. Ground me is always at the bottom if you need it.";
@@ -131,6 +140,88 @@ function openAndClose(isOpen: () => boolean, message: string) {
 }
 
 /**
+ * The garden's practice: an example garden, because someone new has nothing growing yet. Opening it
+ * moves straight on to the stops inside. Simple mode hides the real button, so `full-only` hides
+ * this too and the stop is skipped.
+ */
+function practiceGarden(): () => void {
+  const block = practiceBlock("#view-today", $("#dueSlot"));
+  block.classList.add("full-only");
+  block.appendChild(
+    button("Look back on your week", "btn wide", () => {
+      openWeek(buildSampleState());
+      nextStop();
+    }),
+  );
+  return () => block.remove();
+}
+
+/** Something inside the open garden, or null once it's closed. */
+function inGarden(selector: string): HTMLElement | null {
+  return isSheetOpen() ? $("#sheet").querySelector<HTMLElement>(selector) : null;
+}
+
+/** Runs `onTap` after each tap in the garden. Closing the garden moves the tour on. */
+function gardenPractice(onTap: (tapped: Element) => void): () => void {
+  const sheet = $("#sheet");
+  const tapped = (event: Event) => onTap(event.target as Element);
+  sheet.addEventListener("click", tapped);
+  const watch = window.setInterval(() => {
+    if (!isSheetOpen() && !isGroundOpen()) nextStop();
+  }, 200);
+  return () => {
+    sheet.removeEventListener("click", tapped);
+    window.clearInterval(watch);
+  };
+}
+
+/** The day with the most growing on it, which says the most when tapped. */
+function fullestDay(): HTMLElement | null {
+  const plants = Array.from(document.querySelectorAll<HTMLElement>("#sheet .plant"));
+  const blooms = (plant: HTMLElement) => plant.querySelectorAll(".bloom").length;
+  return plants.reduce<HTMLElement | null>(
+    (best, plant) => (best && blooms(best) >= blooms(plant) ? best : plant),
+    null,
+  );
+}
+
+function practiceDay(done: () => void): () => void {
+  let tried = false;
+  return gardenPractice((tapped) => {
+    if (inGarden(".meadow"))
+      nextStop(); // went on to 4 weeks by themselves
+    else if (!tried && tapped.closest(".plant")) {
+      tried = true;
+      done();
+    }
+  });
+}
+
+function practiceMeadow(done: () => void): () => void {
+  let tried = false;
+  const check = () => {
+    if (tried || !inGarden(".meadow")) return;
+    tried = true;
+    done();
+  };
+  const stop = gardenPractice(check);
+  const first = window.setTimeout(check, 0); // it may be showing already
+  return () => {
+    window.clearTimeout(first);
+    stop();
+  };
+}
+
+function closeGarden(): void {
+  if (inGarden(".week-example")) closeSheet();
+}
+
+function walkButton(playbook: HTMLElement): HTMLElement | null {
+  const buttons = Array.from(playbook.querySelectorAll("button"));
+  return buttons.find((b) => b.textContent === "Walk me through it") ?? null;
+}
+
+/**
  * Plan's practice: open a playbook and walk through it. Opening it pushes its buttons down behind
  * the tour card, so scroll "Walk me through it" up to just above the card.
  */
@@ -138,9 +229,7 @@ function practicePlan(done: () => void): () => void {
   const playbook = document.querySelector<HTMLDetailsElement>("#playbooks .pb");
   const showWalkButton = () => {
     if (!playbook?.open || !running) return;
-    const walk = Array.from(playbook.querySelectorAll("button")).find(
-      (b) => b.textContent === "Walk me through it",
-    );
+    const walk = walkButton(playbook);
     if (!walk) return;
     const hidden =
       walk.getBoundingClientRect().bottom - (running.card.getBoundingClientRect().top - 12);
@@ -157,6 +246,36 @@ function practicePlan(done: () => void): () => void {
   };
 }
 
+/** The one button in the current practice block. */
+const practiceButton = () => document.querySelector<HTMLElement>("#tourPractice button");
+
+/** How long someone gets with Ground me before "Tap" shows on Close: one breath in, and a bit. */
+const BEFORE_CLOSE_MS = 5000;
+let groundSeenAt: number | null = null;
+
+/** Ground me, then its Close button, but only after a moment to breathe along. */
+function groundButton(): HTMLElement | null {
+  if (!isGroundOpen()) {
+    groundSeenAt = null;
+    return $("#groundBtn");
+  }
+  groundSeenAt ??= Date.now();
+  return Date.now() - groundSeenAt >= BEFORE_CLOSE_MS ? $("#gClose") : null;
+}
+
+/** Setup, then its Close button. */
+function setupButton(): HTMLElement | null {
+  return isSheetOpen() ? document.querySelector("#sheet > .close") : $("#setupBtn");
+}
+
+/** The first playbook's next press: open it, "Walk me through it", then Close. */
+function playbookButton(): HTMLElement | null {
+  if (isGroundOpen()) return $("#gClose");
+  const playbook = document.querySelector<HTMLDetailsElement>("#playbooks .pb");
+  if (!playbook?.open) return playbook?.querySelector("summary") ?? null;
+  return walkButton(playbook);
+}
+
 export const STOPS: TourStop[] = [
   {
     view: "today",
@@ -164,6 +283,7 @@ export const STOPS: TourStop[] = [
     title: "Today",
     text: "Your medications and tasks for the day live here, and anything due sits at the top. Try it: tick off the practice task.",
     example: practiceTask,
+    tap: practiceButton,
     doneText: "That's it. Real tasks and doses tick off the same way.",
   },
   {
@@ -171,6 +291,7 @@ export const STOPS: TourStop[] = [
     title: "Ground me",
     text: "When things feel like too much, tap Ground me. It works even with no connection. Try it: tap it, breathe along for a moment, then tap Close.",
     example: openAndClose(isGroundOpen, "You know where it is now."),
+    tap: groundButton,
     doneText: "It's always here at the bottom, on every screen.",
   },
   {
@@ -179,6 +300,7 @@ export const STOPS: TourStop[] = [
     title: "Talk",
     text: "A chat that can add tasks and medications for you when you ask. Try it: tap the practice request.",
     example: practiceTalk,
+    tap: practiceButton,
     doneText: () =>
       `For real, Talk runs on ${insideClaude() ? "your own Claude account" : "your own free Lumen key from the University of Illinois"}, and what it adds shows up on Today.`,
   },
@@ -188,6 +310,7 @@ export const STOPS: TourStop[] = [
     title: "Plan",
     text: "Playbooks cut hard things into small steps. Try it: open this one, tap Walk me through it, then Close.",
     example: practicePlan,
+    tap: playbookButton,
     doneText: "You can also send the steps to Today, or make your own playbook.",
   },
   {
@@ -196,7 +319,39 @@ export const STOPS: TourStop[] = [
     title: "Care",
     text: "Gets you ready to call a clinician or pharmacy. Try it: tap the practice tile.",
     example: practiceCare,
+    tap: practiceButton,
     doneText: "The real tiles below do the same, with your care team's numbers and your details.",
+  },
+  {
+    view: "today",
+    target: () => document.getElementById("tourPractice"),
+    title: "Your garden",
+    text: "Everything you do here grows something. Try it: open this example garden.",
+    example: practiceGarden,
+    tap: practiceButton,
+  },
+  {
+    inGarden: true,
+    target: () => inGarden(".garden-plot"),
+    title: "What grows",
+    text: "Each plant is a day, and each thing you do adds to it. Try it: tap another day.",
+    extra: bloomKey,
+    example: practiceDay,
+    tap: fullestDay,
+    doneText:
+      "That's what got done that day. A day with only grass is fine too. Nothing here counts what you missed.",
+  },
+  {
+    inGarden: true,
+    // The button to tap, then the meadow it shows, or the week they visit from there.
+    target: () =>
+      inGarden(".meadow-plot") ?? inGarden(".week-back ~ .garden-plot") ?? inGarden(".week-switch"),
+    title: "The meadow",
+    text: "See how much has grown in a month. Try it: tap 4 weeks.",
+    example: practiceMeadow,
+    tap: () => inGarden('.week-switch button[aria-pressed="false"]'),
+    doneText:
+      "Each hill is a week, with the newest in front. Once you've done one thing, your own garden opens from a button under the date on Today.",
   },
   {
     view: "today",
@@ -204,6 +359,7 @@ export const STOPS: TourStop[] = [
     title: "Setup",
     text: "Phone reminders, backups, the privacy lock and this tour live in Setup. Try it: open Setup, then close it.",
     example: openAndClose(isSheetOpen, "Now you know where the settings are."),
+    tap: setupButton,
     doneText: "That's everything. You can take this tour again from Setup.",
   },
 ];
@@ -212,6 +368,9 @@ export const STOPS: TourStop[] = [
 interface Running {
   layer: HTMLElement;
   ring: HTMLElement;
+  /** Marks the one thing to press, until the example is done. */
+  tapMark: HTMLElement;
+  exampleDone: boolean;
   card: HTMLElement;
   index: number;
   cleanUp: (() => void) | null;
@@ -234,24 +393,64 @@ function reachable(stop: TourStop): boolean {
   return visible(stop.target()) && (tab === null || visible(tab));
 }
 
+/**
+ * Where the highlight lives for this target, and what to add to a place on the screen to get a place
+ * there. It sits inside whatever the target is in (the page, a sheet or Ground me), so the browser
+ * scrolls it along and it shows above that; the header and tab bar never scroll.
+ */
+function originFor(target: HTMLElement) {
+  // Setup's Close stays put while its sheet scrolls, so its mark goes on the still layer behind.
+  const surface = target.matches(".close-stays")
+    ? $("#sheetBg")
+    : target.closest<HTMLElement>("#sheet, #ground");
+  if (surface) {
+    const box = surface.getBoundingClientRect();
+    return {
+      host: surface,
+      position: "absolute",
+      top: surface.scrollTop - box.top - surface.clientTop,
+      left: surface.scrollLeft - box.left - surface.clientLeft,
+    };
+  }
+  const fixed = pinned(target);
+  return {
+    host: document.body,
+    position: fixed ? "fixed" : "absolute",
+    top: fixed ? 0 : window.scrollY,
+    left: fixed ? 0 : window.scrollX,
+  };
+}
+
+/** Put `frame` around the target with `pad` to spare, in whatever scrolls the target. */
+function surround(frame: HTMLElement, target: HTMLElement, pad: number): void {
+  const box = target.getBoundingClientRect();
+  const { host, position, top, left } = originFor(target);
+  if (frame.parentElement !== host) host.appendChild(frame);
+  Object.assign(frame.style, {
+    position,
+    top: `${box.top + top - pad}px`,
+    left: `${box.left + left - pad}px`,
+    width: `${box.width + pad * 2}px`,
+    height: `${box.height + pad * 2}px`,
+  });
+}
+
 /** Keep the highlight on its target and the card out of the way of it. */
 function reposition(): void {
   if (!running) return;
   const target = STOPS[running.index]?.target() ?? null;
   if (!visible(target)) return;
-  const box = target.getBoundingClientRect();
-  const pad = 6;
-  // In the page, the highlight is placed in page coordinates so the browser scrolls it along.
-  const fixed = pinned(target);
-  const scrollTop = fixed ? 0 : window.scrollY;
-  const scrollLeft = fixed ? 0 : window.scrollX;
-  Object.assign(running.ring.style, {
-    position: fixed ? "fixed" : "absolute",
-    top: `${box.top + scrollTop - pad}px`,
-    left: `${box.left + scrollLeft - pad}px`,
-    width: `${box.width + pad * 2}px`,
-    height: `${box.height + pad * 2}px`,
-  });
+  surround(running.ring, target, 6);
+  const tap = running.exampleDone ? null : (STOPS[running.index]?.tap() ?? null);
+  running.tapMark.hidden = !visible(tap);
+  if (visible(tap)) {
+    surround(running.tapMark, tap, 1);
+    // The label sits on the top edge, or on the bottom one for things at the top of the screen.
+    running.tapMark.classList.toggle(
+      "tour-tap-below",
+      tap.closest("header, .gtop, .close") !== null,
+    );
+  }
   running.card.classList.toggle("tour-card-top", running.cardAtTop);
   running.card.style.top = running.cardAtTop ? `${headerBottom() + 10}px` : "";
 }
@@ -267,15 +466,19 @@ function pinned(target: HTMLElement): boolean {
  * A part taller than that space can be scrolled through, but not past its ends.
  */
 function keepOnScreen(): void {
-  if (!running || document.body.style.overflow === "hidden") return; // Ground me or a sheet is open
+  if (!running) return;
   const target = STOPS[running.index]?.target() ?? null;
   if (!visible(target) || pinned(target)) return;
+  const sheet = target.closest("#sheet");
+  // Ground me or another sheet is open over the page.
+  if (!sheet && document.body.style.overflow === "hidden") return;
   const box = target.getBoundingClientRect();
   const card = running.card.getBoundingClientRect();
   const railTop =
     document.querySelector(".rail")?.getBoundingClientRect().top ?? window.innerHeight;
   const margin = 8; // room for the highlight's outline
-  const top = (running.cardAtTop ? card.bottom : headerBottom()) + margin;
+  const ceiling = sheet ? sheet.getBoundingClientRect().top : headerBottom();
+  const top = (running.cardAtTop ? card.bottom : ceiling) + margin;
   const bottom = (running.cardAtTop ? railTop : card.top) - margin;
   let shift = 0;
   if (box.height <= bottom - top) {
@@ -283,11 +486,16 @@ function keepOnScreen(): void {
     else if (box.bottom > bottom) shift = box.bottom - bottom;
   } else if (box.top > top) shift = box.top - top;
   else if (box.bottom < bottom) shift = box.bottom - bottom;
-  if (Math.abs(shift) >= 1) window.scrollBy(0, shift);
+  if (Math.abs(shift) >= 1) (sheet ?? window).scrollBy(0, shift);
 }
 
 /** After any scroll, resize or change on screen: move the highlight, then hold it on screen. */
 function follow(): void {
+  // Over the garden only while it's open, so the card never covers Ground me.
+  running?.layer.classList.toggle(
+    "tour-over",
+    isSheetOpen() && STOPS[running.index]?.inGarden === true,
+  );
   reposition();
   keepOnScreen();
 }
@@ -302,6 +510,11 @@ function headerBottom(): number {
  * always on screen, and the card goes at the other end from them.
  */
 function placeFor(target: HTMLElement): boolean {
+  const sheet = target.closest("#sheet");
+  if (sheet) {
+    sheet.scrollTop += target.getBoundingClientRect().top - sheet.getBoundingClientRect().top - 14;
+    return false;
+  }
   if (!pinned(target)) {
     target.scrollIntoView?.({ block: "start" });
     window.scrollBy(0, -(headerBottom() + 16));
@@ -319,6 +532,7 @@ function button(label: string, className: string, onClick: () => void): HTMLButt
 function drawCard(stop: TourStop, exampleDone: boolean): void {
   if (!running) return;
   const { card, index } = running;
+  running.exampleDone = exampleDone;
   const last = index === STOPS.length - 1;
   card.innerHTML = "";
   const head = el("div", "tour-head");
@@ -328,10 +542,13 @@ function drawCard(stop: TourStop, exampleDone: boolean): void {
   );
   const doneText = typeof stop.doneText === "function" ? stop.doneText() : stop.doneText;
   card.append(head, el("p", undefined, exampleDone && doneText ? doneText : stop.text));
+  if (stop.extra && !exampleDone) card.appendChild(stop.extra());
 
   const actions = el("div", "tour-actions");
-  actions.appendChild(button("Skip tour", "btn small ghost", () => endTour(false)));
-  if (stop.example && !exampleDone) {
+  // At the very end there's nothing left to skip.
+  if (!last || !exampleDone)
+    actions.appendChild(button("Skip tour", "btn small ghost", () => endTour(false)));
+  if (!exampleDone) {
     actions.appendChild(button("Skip this step", "btn small", nextStop));
   } else {
     const next = button(last ? "Finish" : "Next →", "btn small primary", nextStop);
@@ -349,13 +566,14 @@ function goTo(index: number): void {
   let stopIndex = index;
   for (; stopIndex < STOPS.length; stopIndex++) {
     const stop = STOPS[stopIndex]!;
+    if (!stop.inGarden) closeGarden();
     if (stop.view) show(stop.view);
     running.index = stopIndex;
-    if (stop.example) {
-      running.cleanUp = stop.example(() => {
-        if (running && STOPS[running.index] === stop) drawCard(stop, true);
-      });
-    }
+    running.cleanUp = stop.example(() => {
+      if (!running || STOPS[running.index] !== stop) return;
+      drawCard(stop, true);
+      follow();
+    });
     if (reachable(stop)) break;
     running.cleanUp?.();
     running.cleanUp = null;
@@ -368,7 +586,7 @@ function goTo(index: number): void {
   running.cardAtTop = placeFor(stop.target()!);
   drawCard(stop, false);
   glide(running.ring, stop.target()!);
-  reposition();
+  follow();
 }
 
 /**
@@ -377,7 +595,9 @@ function goTo(index: number): void {
  * restate where it is now in the new way, or it would jump before sliding.
  */
 function glide(ring: HTMLElement, next: HTMLElement): void {
-  const fixed = pinned(next);
+  const { host, position } = originFor(next);
+  if (ring.parentElement !== host) return; // into or out of the garden: just appear there
+  const fixed = position === "fixed";
   if ((ring.style.position === "fixed") !== fixed) {
     const now = ring.getBoundingClientRect();
     Object.assign(ring.style, {
@@ -401,15 +621,20 @@ export function startTour(): void {
   if (running) endTour(false, { quiet: true });
   const layer = el("div", "tour");
   const ring = el("div", "tour-ring");
+  const tapMark = el("div", "tour-tap");
+  tapMark.setAttribute("aria-hidden", "true"); // the card says the same in words
+  tapMark.appendChild(el("span", undefined, "Tap"));
   const card = el("div", "tour-card");
   card.setAttribute("role", "dialog");
   card.setAttribute("aria-label", "Tour of the app");
   card.setAttribute("aria-live", "polite");
   layer.appendChild(card);
-  document.body.append(ring, layer);
+  document.body.append(ring, tapMark, layer);
   running = {
     layer,
     ring,
+    tapMark,
+    exampleDone: false,
     card,
     index: 0,
     cleanUp: null,
@@ -418,6 +643,7 @@ export function startTour(): void {
   };
   window.addEventListener("resize", follow);
   window.addEventListener("scroll", follow, true);
+  window.addEventListener("click", follow);
   goTo(0);
 }
 
@@ -429,9 +655,12 @@ export function endTour(finished: boolean, { quiet = false } = {}): void {
   window.clearInterval(running.timer);
   window.removeEventListener("resize", follow);
   window.removeEventListener("scroll", follow, true);
+  window.removeEventListener("click", follow);
   running.layer.remove();
   running.ring.remove();
+  running.tapMark.remove();
   running = null;
+  closeGarden();
   if (quiet) return;
   if (finished) {
     show("today");
@@ -449,7 +678,7 @@ export function offerTour(): void {
       el(
         "p",
         "sub",
-        "About a minute. It shows you each main part of the app with a quick practice at each one. You can stop it at any point.",
+        "A minute or two. It shows you each main part of the app with a quick practice at each one. You can stop it at any point.",
       ),
     );
     const go = button("Show me around", "btn primary wide", () => {
@@ -473,7 +702,7 @@ export function tourSection(): HTMLElement {
     el(
       "p",
       "sub",
-      "A one-minute walk through Today, Ground me, Talk, Plan, Care and Setup, with practice examples.",
+      "A short walk through Today, Ground me, Talk, Plan, Care, your garden and Setup, with practice examples.",
     ),
     button("Show me around", "btn", () => {
       closeSheet();

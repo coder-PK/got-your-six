@@ -27,7 +27,6 @@ export function openSheet(build: (sheet: HTMLElement) => void, onGone?: () => vo
     returnFocusTo = document.activeElement;
   }
   sheet.innerHTML = "";
-  sheet.scrollTop = 0;
   const close = el("button", "iconbtn close", "Close");
   close.onclick = closeSheet;
   sheet.appendChild(close);
@@ -42,6 +41,8 @@ export function openSheet(build: (sheet: HTMLElement) => void, onGone?: () => vo
   }
   build(sheet);
   background.classList.add("open");
+  // Only once it's showing: a hidden sheet ignores this and opens where the last one was scrolled to.
+  sheet.scrollTop = 0;
   syncScrollLock();
   sheet.setAttribute("role", "dialog");
   sheet.setAttribute("aria-modal", "true");
