@@ -307,6 +307,19 @@ describe("the last four weeks", () => {
     expect(document.activeElement).toBe(hills()[2]);
   });
 
+  it("opens the day a tapped flower grew on, or the week's latest from the hill itself", () => {
+    state.tasks = [task("Laundry", 12), task("Dishes", 8)];
+    open();
+    choice("4 weeks").click();
+    const flower = hills()[2]!.querySelector(".bloom")!;
+    flower.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(dayCard()).toContain("Laundry");
+
+    choice("4 weeks").click();
+    hills()[2]!.click();
+    expect(dayCard()).toContain("Dishes");
+  });
+
   it("still offers to look back after a quiet week, and is kind about it", () => {
     state.grounded = [at(10)];
     open();

@@ -97,7 +97,7 @@ function hillSvg(days: WeekDay[], week: number): string {
       return `<path class="stem" d="M${middle + across / 3} ${ground}Q${x} ${ground - 8} ${x} ${y}"/><g transform="translate(${x} ${y}) scale(0.8)"><g class="bloom kind-${kind}" style="--day:${week * 4 + day};--i:${i}">${BLOOMS[kind]}</g></g>`;
     });
     // The tallest is drawn first, so its stem passes behind the others.
-    return grass + blooms.reverse().join("");
+    return `<g data-day="${day}">${grass}${blooms.reverse().join("")}</g>`;
   });
   // The ground runs on down behind the next hill, so there's no gap between them.
   return `<path class="hill-ground" d="M0 ${left}Q${HILL_WIDTH / 2} ${HILL_CURVE} ${HILL_WIDTH} ${right}V240H0Z"/>${plants.join("")}`;
@@ -143,7 +143,8 @@ function drawDay(card: HTMLElement, { day, things }: WeekDay, now: Date): void {
   card.appendChild(list);
 }
 
-function garden(days: WeekDay[], now: Date): HTMLElement {
+/** Seven plants and what the chosen day held, starting on `startOn` if it has something to say. */
+function garden(days: WeekDay[], now: Date, startOn?: number): HTMLElement {
   const plot = el("div", "garden-plot");
   const scene = el("div", "garden");
   const card = el("div", "garden-day");
@@ -165,8 +166,9 @@ function garden(days: WeekDay[], now: Date): HTMLElement {
     plants.push(plant);
     scene.appendChild(plant);
   });
-  // Start on the latest day that has something to say.
-  choose(Math.max(0, days.map((entry) => entry.things.length > 0).lastIndexOf(true)));
+  // Otherwise start on the latest day that does.
+  const latest = days.map((entry) => entry.things.length > 0).lastIndexOf(true);
+  choose(startOn !== undefined && days[startOn]?.things.length ? startOn : Math.max(0, latest));
   plot.append(scene, card);
   return plot;
 }
@@ -201,7 +203,8 @@ function weekRange(days: WeekDay[]): string {
   );
 }
 
-function meadow(weeks: WeekDay[][], onPick: (week: number) => void): HTMLElement {
+/** `onPick` gets the week, and the day too if it was a plant that was tapped. */
+function meadow(weeks: WeekDay[][], onPick: (week: number, day?: number) => void): HTMLElement {
   const scene = el("div", "meadow");
   weeks.forEach((days, week) => {
     const isNewest = week === weeks.length - 1;
@@ -211,13 +214,22 @@ function meadow(weeks: WeekDay[][], onPick: (week: number) => void): HTMLElement
     hill.setAttribute("aria-label", `${name}: ${grownText(days) || "a quiet week"}. See this week`);
     hill.innerHTML = `<svg viewBox="0 0 ${HILL_WIDTH} 112" aria-hidden="true">${hillSvg(days, week)}</svg>`;
     hill.appendChild(el("span", "hill-name", name));
-    hill.onclick = () => onPick(week);
+    hill.onclick = (event) => {
+      const plant = (event.target as Element).closest("[data-day]");
+      onPick(week, plant ? Number(plant.getAttribute("data-day")) : undefined);
+    };
     scene.appendChild(hill);
   });
   return scene;
 }
 
-function drawWeek(view: HTMLElement, days: WeekDay[], notes: CallNote[], now: Date): void {
+function drawWeek(
+  view: HTMLElement,
+  days: WeekDay[],
+  notes: CallNote[],
+  now: Date,
+  startOn?: number,
+): void {
   const totals = totalsOf(days);
   view.append(
     el(
@@ -227,7 +239,7 @@ function drawWeek(view: HTMLElement, days: WeekDay[], notes: CallNote[], now: Da
         ? "Everything you did grew something. Tap a day to see what."
         : "A quiet week. Those are fine too.",
     ),
-    garden(days, now),
+    garden(days, now, startOn),
   );
   if (totals.length) view.append(el("h3", "week-heading", "What you did"), totalTiles(totals));
   if (notes.length)
@@ -259,16 +271,16 @@ export function openWeek(example?: AppState): void {
       view.innerHTML = "";
       sheet.scrollTop = 0;
     };
-    const showWeek = (week: number) => {
+    const showWeek = (week: number, day?: number) => {
       start(week === newest ? "Your last 7 days" : weekRange(weeks[week]!));
-      drawWeek(view, weeks[week]!, callNotes(now, newest - week, from), now);
+      drawWeek(view, weeks[week]!, callNotes(now, newest - week, from), now, day);
     };
     const showMonth = () => {
       start("Your last 4 weeks");
       const count = el("p", "grown");
       count.append("You grew ", el("b", undefined, grownText(weeks.flat())), ".");
-      const scene = meadow(weeks, (week) => {
-        showWeek(week);
+      const scene = meadow(weeks, (week, day) => {
+        showWeek(week, day);
         const back = el("button", "btn small week-back", "Back to all 4 weeks");
         back.onclick = () => {
           showMonth();

@@ -27,7 +27,7 @@ interface TourStop {
   /** A hands-on example: set it up, call `done` once it's been tried, and return a clean-up. */
   example: (done: () => void) => () => void;
   /** The one thing to press for the example, marked "Tap" until it's done. */
-  tap: () => HTMLElement | null;
+  tap: () => Element | null;
   /** The card's text once the example is done; a function when it depends on where the app runs. */
   doneText?: string | (() => string);
   /** More to show under the card's text until the example is done. */
@@ -37,6 +37,8 @@ interface TourStop {
 }
 
 const FINISHED = "You're all set. Ground me is always at the bottom if you need it.";
+/** The "Tap" outline is at least this wide and tall. */
+const SMALLEST_MARK = 36;
 const SKIPPED = "You can take the tour any time from Setup.";
 
 /** A "Practice" block placed on a screen for one stop. It's only on screen, never saved. */
@@ -197,19 +199,20 @@ function practiceDay(done: () => void): () => void {
   });
 }
 
+/** 4 weeks, then a flower in the meadow it shows. Any of them will do; this marks one in view. */
+function meadowButton(): Element | null {
+  if (!inGarden(".meadow")) return inGarden(".week-switch button:last-child");
+  return inGarden(".hill:nth-child(2)")?.querySelector(".kind-task") ?? null;
+}
+
+/** Done once a week has been visited from the meadow. */
 function practiceMeadow(done: () => void): () => void {
   let tried = false;
-  const check = () => {
-    if (tried || !inGarden(".meadow")) return;
+  return gardenPractice(() => {
+    if (tried || !inGarden(".week-back")) return;
     tried = true;
     done();
-  };
-  const stop = gardenPractice(check);
-  const first = window.setTimeout(check, 0); // it may be showing already
-  return () => {
-    window.clearTimeout(first);
-    stop();
-  };
+  });
 }
 
 function closeGarden(): void {
@@ -347,11 +350,11 @@ export const STOPS: TourStop[] = [
     target: () =>
       inGarden(".meadow-plot") ?? inGarden(".week-back ~ .garden-plot") ?? inGarden(".week-switch"),
     title: "The meadow",
-    text: "See how much has grown in a month. Try it: tap 4 weeks.",
+    text: "See how much has grown in a month. Try it: tap 4 weeks, then any flower.",
     example: practiceMeadow,
-    tap: () => inGarden('.week-switch button[aria-pressed="false"]'),
+    tap: meadowButton,
     doneText:
-      "Each hill is a week, with the newest in front. Once you've done one thing, your own garden opens from a button under the date on Today.",
+      "This is the day your flower grew, in its own week. Once you've done one thing, your own garden opens from a button under the date on Today.",
   },
   {
     view: "today",
@@ -381,7 +384,7 @@ interface Running {
 
 let running: Running | null = null;
 
-function visible(node: HTMLElement | null): node is HTMLElement {
+function visible<T extends Element>(node: T | null): node is T {
   return node !== null && node.getClientRects().length > 0;
 }
 
@@ -398,7 +401,7 @@ function reachable(stop: TourStop): boolean {
  * there. It sits inside whatever the target is in (the page, a sheet or Ground me), so the browser
  * scrolls it along and it shows above that; the header and tab bar never scroll.
  */
-function originFor(target: HTMLElement) {
+function originFor(target: Element) {
   // Setup's Close stays put while its sheet scrolls, so its mark goes on the still layer behind.
   const surface = target.matches(".close-stays")
     ? $("#sheetBg")
@@ -422,7 +425,7 @@ function originFor(target: HTMLElement) {
 }
 
 /** Put `frame` around the target with `pad` to spare, in whatever scrolls the target. */
-function surround(frame: HTMLElement, target: HTMLElement, pad: number): void {
+function surround(frame: HTMLElement, target: Element, pad: number): void {
   const box = target.getBoundingClientRect();
   const { host, position, top, left } = originFor(target);
   if (frame.parentElement !== host) host.appendChild(frame);
@@ -444,7 +447,9 @@ function reposition(): void {
   const tap = running.exampleDone ? null : (STOPS[running.index]?.tap() ?? null);
   running.tapMark.hidden = !visible(tap);
   if (visible(tap)) {
-    surround(running.tapMark, tap, 1);
+    // Small things, like a flower, get a bigger outline so it can be seen.
+    const { width, height } = tap.getBoundingClientRect();
+    surround(running.tapMark, tap, Math.max(1, (SMALLEST_MARK - Math.min(width, height)) / 2));
     // The label sits on the top edge, or on the bottom one for things at the top of the screen.
     running.tapMark.classList.toggle(
       "tour-tap-below",
@@ -456,7 +461,7 @@ function reposition(): void {
 }
 
 /** The header and the tab bar never scroll, so a target inside them is always on screen. */
-function pinned(target: HTMLElement): boolean {
+function pinned(target: Element): boolean {
   return target.closest("header, .rail") !== null;
 }
 

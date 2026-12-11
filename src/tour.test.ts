@@ -166,7 +166,8 @@ describe("going through the tour", () => {
     button(".tour-card", "Next").click();
     expect(cardTitle()).toBe("The meadow");
     button("#sheet", "4 weeks").click();
-    expect(card()?.textContent).toContain("Each hill is a week");
+    document.querySelectorAll<HTMLElement>(".hill")[1]!.click();
+    expect(card()?.textContent).toContain("the day your flower grew");
     // The example is never mixed into the person's own data.
     expect([state.tasks, state.meds, state.grounded, state.calllog]).toEqual([[], [], [], []]);
 
@@ -218,7 +219,7 @@ describe("going through the tour", () => {
       button("#sheet", "4 weeks").click();
       vi.advanceTimersByTime(10);
       expect(cardTitle()).toBe("The meadow");
-      expect(card()?.textContent).toContain("Each hill is a week");
+      expect(card()?.textContent).toContain("then any flower");
     });
 
     it("closes the example when the tour is skipped", () => {
@@ -253,7 +254,7 @@ describe('the "Tap" mark', () => {
   const mark = () => document.querySelector<HTMLElement>(".tour-tap")!;
   /** Give each thing its own place on screen, and find the one the mark surrounds. */
   const marked = () => {
-    const things = Array.from(document.querySelectorAll<HTMLElement>("button, summary"));
+    const things = Array.from(document.querySelectorAll<HTMLElement>("button, summary, .bloom"));
     vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
       this: Element,
     ) {
@@ -311,7 +312,7 @@ describe('the "Tap" mark', () => {
     expect(choices.map((choice) => choice.textContent)).toEqual(["Finish"]);
   });
 
-  it("points at a day, then at 4 weeks, inside the garden", () => {
+  it("points at a day, 4 weeks, then a flower, inside the garden", () => {
     startTour();
     while (cardTitle() !== "Your garden") advance();
     button("#tourPractice", "Look back on your week").click();
@@ -325,7 +326,13 @@ describe('the "Tap" mark', () => {
     button(".tour-card", "Next").click();
     expect(marked()?.textContent).toBe("4 weeks");
     button("#sheet", "4 weeks").click();
+    const flower = marked()!;
+    expect(flower.closest(".hill")).not.toBeNull();
+    // Pressing the flower presses its hill, which opens that week.
+    flower.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(document.querySelector("#sheet")?.textContent).toContain("Back to all 4 weeks");
     expect(marked()).toBeNull();
+    expect(card()?.textContent).toContain("Next");
   });
 
   it("is gone when the tour ends", () => {
