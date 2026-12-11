@@ -8,7 +8,7 @@ import { buildSampleState } from "./sampleData.js";
 import { state } from "./store.js";
 import { lastSevenDays, todayKey } from "./time.js";
 import { initToday } from "./today.js";
-import { callNotes, weekDays, weekTotals } from "./week.js";
+import { callNotes, grownText, monthWeeks, totalsOf, weekDays } from "./week.js";
 
 const page = readFileSync("index.html", "utf8");
 const body = /<body>([\s\S]*)<\/body>/.exec(page)?.[1] ?? "";
@@ -90,7 +90,7 @@ describe("the week's summary", () => {
     state.calllog = [
       { t: at(1), who: "Pharmacy", reason: "I need a refill", spokeTo: "", outcome: "" },
     ];
-    expect(weekTotals(NOW)).toEqual([
+    expect(totalsOf(weekDays(NOW))).toEqual([
       { kind: "task", count: 3, label: "tasks finished" },
       { kind: "dose", count: 3, label: "doses taken" },
       { kind: "grounded", count: 1, label: "time grounded" },
@@ -108,7 +108,7 @@ describe("the week's summary", () => {
       [dayKey(0), "Take the bins out", "Took Sertraline"],
     ]);
     // Never mentions what wasn't done.
-    expect(JSON.stringify([weekTotals(NOW), weekDays(NOW)])).not.toContain("Still to do");
+    expect(JSON.stringify([totalsOf(weekDays(NOW)), weekDays(NOW)])).not.toContain("Still to do");
   });
 });
 
@@ -239,5 +239,78 @@ describe("the garden", () => {
     weekButton().click();
     expect(dayCard()).toContain("<img src=x onerror=alert(1)>");
     expect(document.querySelector("#sheet img")).toBeNull();
+  });
+});
+
+describe("the last four weeks", () => {
+  const choice = (name: string) =>
+    Array.from(document.querySelectorAll<HTMLButtonElement>(".week-switch button")).find(
+      (button) => button.textContent === name,
+    )!;
+  const hills = () => Array.from(document.querySelectorAll<HTMLButtonElement>(".hill"));
+  const open = () => {
+    initToday();
+    weekButton().click();
+  };
+
+  it("covers 28 days, each exactly once, ending today", () => {
+    const days = monthWeeks(NOW)
+      .flat()
+      .map(({ day }) => day);
+    expect(days).toHaveLength(28);
+    expect(new Set(days).size).toBe(28);
+    expect([days[0], days.at(-1)]).toEqual([dayKey(27), dayKey(0)]);
+  });
+
+  it("counts flowers and leaves apart, so more medication never means more flowers", () => {
+    state.tasks = [task("Too long ago", 28), task("Open the curtains", 27), task("Dishes", 0)];
+    state.grounded = [at(10)];
+    state.meds = [
+      { id: "m", name: "Sertraline", dose: "", times: ["08:00"], log: { [dayKey(14)]: ["08:00"] } },
+    ];
+    expect(grownText(monthWeeks(NOW).flat())).toBe("3 flowers and 1 leaf");
+    state.meds = [];
+    expect(grownText(monthWeeks(NOW).flat())).toBe("3 flowers");
+    expect(grownText([])).toBe("");
+  });
+
+  it("draws a hill for each week, with that week's blooms on it", () => {
+    state.tasks = [task("Open the curtains", 27), task("Laundry", 8), task("Dishes", 8)];
+    open();
+    choice("4 weeks").click();
+    expect(sheetText()).toContain("Your last 4 weeks");
+    expect(sheetText()).toContain("You grew 3 flowers.");
+    expect(hills().map((hill) => hill.querySelectorAll(".bloom").length)).toEqual([1, 0, 2, 0]);
+    expect(hills()[1]?.getAttribute("aria-label")).toContain("a quiet week");
+  });
+
+  it("opens a week's garden from its hill, with its dates and call notes, and comes back", () => {
+    Object.assign(state, buildSampleState(todayKey(NOW), NOW));
+    open();
+    choice("4 weeks").click();
+    hills()[2]!.click();
+    expect(document.querySelector("#sheet h2")?.textContent).toMatch(/Nov 27.*Dec 3/);
+    expect(plants()).toHaveLength(7);
+    expect(sheetText()).toContain("Booked for the 18th.");
+    expect(sheetText()).not.toContain("The refill is ready.");
+    plants()[4]!.click();
+    expect(dayCard()).toContain("Tuesday, Dec 1");
+
+    const back = Array.from(document.querySelectorAll<HTMLButtonElement>("#sheet button")).find(
+      (button) => button.textContent === "Back to all 4 weeks",
+    )!;
+    expect(document.activeElement).toBe(back);
+    back.click();
+    expect(hills()).toHaveLength(4);
+    expect(document.activeElement).toBe(hills()[2]);
+  });
+
+  it("still offers to look back after a quiet week, and is kind about it", () => {
+    state.grounded = [at(10)];
+    open();
+    expect(weekButton().classList.contains("hide")).toBe(false);
+    expect(sheetText()).toContain("A quiet week. Those are fine too.");
+    choice("4 weeks").click();
+    expect(sheetText()).toContain("You grew 1 flower.");
   });
 });

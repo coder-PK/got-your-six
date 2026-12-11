@@ -1,8 +1,9 @@
 /**
- * "Your last 7 days", drawn as a small garden: one plant a day, with something growing on it for
- * each thing that was done. Tapping a day says what they were. Below it are the week's totals, whose
- * pictures are the key to the garden, and the notes from its calls, which are easy to forget.
- * A day with nothing is only grass, never marked as missed.
+ * "Look back on your week", drawn as a garden. Seven days are seven plants, with something growing
+ * for each thing that was done; tapping one says what. Four weeks are four hills, with the newest in
+ * front; tapping one opens that week's plants. Below are the totals, whose pictures are the key to
+ * the garden, and the notes from that week's calls, which are easy to forget.
+ * A day or week with nothing is only grass, never marked as missed.
  */
 import { el } from "./dom.js";
 import { openSheet } from "./overlay.js";
@@ -10,8 +11,9 @@ import { dayFromKey, todayKey } from "./time.js";
 import {
   callNotes,
   dayName,
-  weekDays,
-  weekTotals,
+  grownText,
+  monthWeeks,
+  totalsOf,
   type CallNote,
   type ThingKind,
   type WeekDay,
@@ -22,6 +24,20 @@ import {
 const MOST_BLOOMS = 6;
 /** Space between one bloom and the next down the stem, so they never overlap. */
 const BLOOM_GAP = 16;
+/** Where a day's blooms stand on a hill: across from the day's middle, and up from the ground. */
+const HILL_SPOTS = [
+  [0, 32],
+  [-14, 24],
+  [14, 26],
+  [-8, 46],
+  [9, 45],
+  [0, 59],
+] as const;
+const HILL_WIDTH = 336;
+/** How far down the ground is at a hill's ends, and where it curves towards between them. */
+const HILL_HIGH_END = 68;
+const HILL_LOW_END = 86;
+const HILL_CURVE = 52;
 
 /** What grows for each kind of thing, drawn around 0,0 and about 18 wide. */
 const BLOOMS: Record<ThingKind, string> = {
@@ -37,11 +53,13 @@ const BLOOMS: Record<ThingKind, string> = {
   call: '<circle r="8"/><g class="bloom-heart"><circle cx="-3" cy="-3" r="1.3"/><circle cx="3" cy="-3" r="1.3"/><circle r="1.3"/><circle cx="-3" cy="3" r="1.3"/><circle cx="3" cy="3" r="1.3"/></g>',
 };
 
-/** The drawings hold no one's words, only the shapes above, so building them as text is safe. */
-function plantSvg({ things }: WeekDay, index: number): string {
-  const kinds = things
-    .flatMap(({ kind, count }) => Array<ThingKind>(count).fill(kind))
-    .slice(0, MOST_BLOOMS);
+const bloomsOf = ({ things }: WeekDay): ThingKind[] =>
+  things.flatMap(({ kind, count }) => Array<ThingKind>(count).fill(kind)).slice(0, MOST_BLOOMS);
+
+// The drawings hold no one's words, only the shapes above, so building them as text is safe.
+
+function plantSvg(entry: WeekDay, index: number): string {
+  const kinds = bloomsOf(entry);
   const grass =
     '<path class="grass" d="M15 152Q15 145 11 141M19 152Q20 144 19 139M29 152Q29 145 33 140"/>';
   if (!kinds.length) return grass;
@@ -55,6 +73,32 @@ function plantSvg({ things }: WeekDay, index: number): string {
     return `${branch}<g transform="translate(${x} ${y})"><g class="bloom kind-${kind}" style="--i:${i}">${BLOOMS[kind]}</g></g>`;
   });
   return `${grass}<g class="sway"><path class="stem" d="M24 153Q${24 - lean} ${(152 + top) / 2} ${24 + lean} ${top}"/>${blooms.join("")}</g>`;
+}
+
+/** One week as a hill, with each day's blooms standing where that day falls across it. */
+function hillSvg(days: WeekDay[], week: number): string {
+  const slot = HILL_WIDTH / days.length;
+  // Every other hill leans the other way, so they roll instead of stacking like shelves.
+  const [left, right] = week % 2 ? [HILL_LOW_END, HILL_HIGH_END] : [HILL_HIGH_END, HILL_LOW_END];
+  const groundAt = (x: number) => {
+    const t = x / HILL_WIDTH;
+    return (1 - t) ** 2 * left + 2 * t * (1 - t) * HILL_CURVE + t ** 2 * right;
+  };
+  const plants = days.map((entry, day) => {
+    const middle = slot * (day + 0.5);
+    const ground = groundAt(middle) + 3;
+    const grass = `<path class="grass" d="M${middle - 5} ${ground}q0-6-4-9M${middle} ${ground}q1-7 0-11M${middle + 5} ${ground}q0-6 4-9"/>`;
+    const blooms = bloomsOf(entry).map((kind, i) => {
+      const [across, up] = HILL_SPOTS[i]!;
+      const x = middle + across;
+      const y = ground - up;
+      return `<path class="stem" d="M${middle + across / 3} ${ground}Q${x} ${ground - 8} ${x} ${y}"/><g transform="translate(${x} ${y}) scale(0.8)"><g class="bloom kind-${kind}" style="--day:${week * 4 + day};--i:${i}">${BLOOMS[kind]}</g></g>`;
+    });
+    // The tallest is drawn first, so its stem passes behind the others.
+    return grass + blooms.reverse().join("");
+  });
+  // The ground runs on down behind the next hill, so there's no gap between them.
+  return `<path class="hill-ground" d="M0 ${left}Q${HILL_WIDTH / 2} ${HILL_CURVE} ${HILL_WIDTH} ${right}V240H0Z"/>${plants.join("")}`;
 }
 
 function bloomIcon(kind: ThingKind): HTMLElement {
@@ -128,13 +172,55 @@ function noteBubbles(notes: CallNote[]): HTMLElement {
   return list;
 }
 
+/** "Nov 27 – Dec 3" */
+function weekRange(days: WeekDay[]): string {
+  return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).formatRange(
+    dayFromKey(days[0]!.day),
+    dayFromKey(days.at(-1)!.day),
+  );
+}
+
+function meadow(weeks: WeekDay[][], onPick: (week: number) => void): HTMLElement {
+  const scene = el("div", "meadow");
+  weeks.forEach((days, week) => {
+    const isNewest = week === weeks.length - 1;
+    const name = isNewest ? "Last 7 days" : weekRange(days);
+    const hill = el("button", "hill");
+    hill.style.setProperty("--far", String(weeks.length - 1 - week));
+    hill.setAttribute("aria-label", `${name}: ${grownText(days) || "a quiet week"}. See this week`);
+    hill.innerHTML = `<svg viewBox="0 0 ${HILL_WIDTH} 112" aria-hidden="true">${hillSvg(days, week)}</svg>`;
+    hill.appendChild(el("span", "hill-name", name));
+    hill.onclick = () => onPick(week);
+    scene.appendChild(hill);
+  });
+  return scene;
+}
+
+function drawWeek(view: HTMLElement, days: WeekDay[], notes: CallNote[], now: Date): void {
+  const totals = totalsOf(days);
+  view.append(
+    el(
+      "p",
+      "sub week-intro",
+      totals.length
+        ? "Everything you did grew something. Tap a day to see what."
+        : "A quiet week. Those are fine too.",
+    ),
+    ...garden(days, now),
+  );
+  if (totals.length) view.append(el("h3", "week-heading", "What you did"), totalTiles(totals));
+  if (notes.length)
+    view.append(el("h3", "week-heading", "What you were told on calls"), noteBubbles(notes));
+}
+
 export function openWeek(): void {
   const now = new Date();
-  const totals = weekTotals(now);
-  const notes = callNotes(now);
+  const weeks = monthWeeks(now);
+  const newest = weeks.length - 1;
   openSheet((sheet) => {
-    sheet.appendChild(el("h2", "", "Your last 7 days"));
-    if (!totals.length) {
+    const title = el("h2", "", "Your last 7 days");
+    sheet.appendChild(title);
+    if (!grownText(weeks.flat())) {
       sheet.appendChild(
         el(
           "p",
@@ -144,14 +230,57 @@ export function openWeek(): void {
       );
       return;
     }
+    const view = el("div", "week-view");
+    const start = (heading: string) => {
+      title.textContent = heading;
+      view.innerHTML = "";
+      sheet.scrollTop = 0;
+    };
+    const showWeek = (week: number) => {
+      start(week === newest ? "Your last 7 days" : weekRange(weeks[week]!));
+      drawWeek(view, weeks[week]!, callNotes(now, newest - week), now);
+    };
+    const showMonth = () => {
+      start("Your last 4 weeks");
+      const count = el("p", "grown");
+      count.append("You grew ", el("b", undefined, grownText(weeks.flat())), ".");
+      const scene = meadow(weeks, (week) => {
+        showWeek(week);
+        const back = el("button", "btn small week-back", "Back to all 4 weeks");
+        back.onclick = () => {
+          showMonth();
+          view.querySelectorAll<HTMLElement>(".hill")[week]?.focus({ preventScroll: true });
+        };
+        view.prepend(back);
+        back.focus({ preventScroll: true });
+      });
+      view.append(
+        count,
+        el("p", "sub week-intro", "Each hill is a week. Tap one to visit its garden."),
+        scene,
+        el("h3", "week-heading", "What you did"),
+        totalTiles(totalsOf(weeks.flat())),
+      );
+    };
+
+    const switcher = el("div", "week-switch");
+    const choices = [
+      { name: "7 days", show: () => showWeek(newest) },
+      { name: "4 weeks", show: showMonth },
+    ].map(({ name, show }) => {
+      const choice = el("button", undefined, name);
+      choice.onclick = () => {
+        choices.forEach((other) => other.setAttribute("aria-pressed", String(other === choice)));
+        show();
+      };
+      return choice;
+    });
+    switcher.append(...choices);
     sheet.append(
-      el("p", "sub week-intro", "Everything you did grew something. Tap a day to see what."),
-      ...garden(weekDays(now), now),
-      el("h3", "week-heading", "What you did"),
-      totalTiles(totals),
+      switcher,
+      view,
+      el("p", "foot", "This only counts what you did, never what you didn't."),
     );
-    if (notes.length)
-      sheet.append(el("h3", "week-heading", "What you were told on calls"), noteBubbles(notes));
-    sheet.appendChild(el("p", "foot", "This only counts what you did, never what you didn't."));
+    choices[0]!.click();
   });
 }

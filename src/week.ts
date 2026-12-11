@@ -1,8 +1,8 @@
 /**
- * What happened in the last 7 days, for the "Look back on your week" screen (src/weekView.ts).
+ * What happened in the last 7 days and the last 4 weeks, for "Look back on your week"
+ * (src/weekView.ts).
  * Nothing is scored, compared or marked as missed, so a hard week never looks like a fail.
  */
-import { calmTally } from "./calm.js";
 import { COULD_NOT_GET_THROUGH } from "./care.js";
 import { state } from "./store.js";
 import { finishedOn } from "./taskStatus.js";
@@ -11,6 +11,8 @@ import type { CallLogEntry } from "./types.js";
 
 /** A day names this many medications; with more, it says how many doses instead. */
 const NAMED_MEDS = 2;
+/** Four whole weeks, not a calendar month, so the garden never empties on the 1st. */
+const WEEKS = 4;
 
 export type ThingKind = "task" | "dose" | "grounded" | "call";
 
@@ -37,12 +39,15 @@ export interface CallNote {
   by: string;
 }
 
-/** "Today", "Yesterday" or "Tuesday": within a week, the weekday is enough. */
+/** "Today", "Yesterday" or "Tuesday" this week, and "Tuesday, Dec 1" before that. */
 export function dayName(day: string, now: Date): string {
   const keys = lastSevenDays(now);
   if (day === keys[6]) return "Today";
   if (day === keys[5]) return "Yesterday";
-  return dayFromKey(day).toLocaleDateString(undefined, { weekday: "long" });
+  return dayFromKey(day).toLocaleDateString(
+    undefined,
+    keys.includes(day) ? { weekday: "long" } : { weekday: "long", month: "short", day: "numeric" },
+  );
 }
 
 const callDay = (call: CallLogEntry) => todayKey(new Date(call.t));
@@ -50,32 +55,42 @@ const callDay = (call: CallLogEntry) => todayKey(new Date(call.t));
 const PRACTICE = "Practice call: ";
 const isPractice = (call: CallLogEntry) => call.reason.startsWith(PRACTICE);
 
-/** This week's calls, newest first. */
-function weekCalls(now: Date): CallLogEntry[] {
-  const keys = lastSevenDays(now);
+/** One week's calls, newest first. */
+function weekCalls(now: Date, weeksAgo: number): CallLogEntry[] {
+  const keys = lastSevenDays(now, weeksAgo);
   return state.calllog.filter((call) => keys.includes(callDay(call))).reverse();
 }
 
-/** The week's totals, or nothing at all for an empty week. */
-export function weekTotals(now: Date = new Date()): WeekTotal[] {
-  const keys = lastSevenDays(now);
-  const total = (kind: ThingKind, count: number, one: string, many: string): WeekTotal => ({
-    kind,
-    count,
-    label: count === 1 ? one : many,
-  });
-  const tasks = state.tasks.filter((task) => task.done && keys.includes(finishedOn(task))).length;
-  const doses = state.meds.reduce(
-    (sum, med) => sum + keys.reduce((taken, day) => taken + (med.log[day]?.length ?? 0), 0),
-    0,
-  );
+/** How many of each kind of thing these days hold. Kinds with none are left out. */
+export function totalsOf(days: WeekDay[]): WeekTotal[] {
+  const things = days.flatMap((entry) => entry.things);
+  const total = (kind: ThingKind, one: string, many: string): WeekTotal => {
+    const count = things.reduce((sum, thing) => sum + (thing.kind === kind ? thing.count : 0), 0);
+    return { kind, count, label: count === 1 ? one : many };
+  };
   return [
-    total("task", tasks, "task finished", "tasks finished"),
-    total("dose", doses, "dose taken", "doses taken"),
-    total("grounded", calmTally(now.getTime()).grounded, "time grounded", "times grounded"),
+    total("task", "task finished", "tasks finished"),
+    total("dose", "dose taken", "doses taken"),
+    total("grounded", "time grounded", "times grounded"),
     // Practice calls and tries are in the log too, so this doesn't say "made".
-    total("call", weekCalls(now).length, "call", "calls"),
+    total("call", "call", "calls"),
   ].filter(({ count }) => count > 0);
+}
+
+/**
+ * "14 flowers and 22 leaves", or "" when nothing grew. Doses are leaves and counted apart, so the
+ * number of flowers never depends on how much medication someone takes.
+ */
+export function grownText(days: WeekDay[]): string {
+  const totals = totalsOf(days);
+  const sum = (leaf: boolean) =>
+    totals.reduce((n, { kind, count }) => n + ((kind === "dose") === leaf ? count : 0), 0);
+  const flowers = sum(false);
+  const leaves = sum(true);
+  const parts: string[] = [];
+  if (flowers) parts.push(`${flowers} ${flowers === 1 ? "flower" : "flowers"}`);
+  if (leaves) parts.push(`${leaves} ${leaves === 1 ? "leaf" : "leaves"}`);
+  return parts.join(" and ");
 }
 
 function callText(call: CallLogEntry): string {
@@ -103,10 +118,10 @@ function groundedOn(day: string): WeekThing[] {
   return [{ kind: "grounded", text, count }];
 }
 
-/** All seven days, oldest first, with what was done on each. */
-export function weekDays(now: Date = new Date()): WeekDay[] {
-  const calls = weekCalls(now);
-  return lastSevenDays(now).map((day) => ({
+/** All seven days of a week, oldest first, with what was done on each. */
+export function weekDays(now: Date = new Date(), weeksAgo = 0): WeekDay[] {
+  const calls = weekCalls(now, weeksAgo);
+  return lastSevenDays(now, weeksAgo).map((day) => ({
     day,
     things: [
       ...state.tasks
@@ -121,9 +136,14 @@ export function weekDays(now: Date = new Date()): WeekDay[] {
   }));
 }
 
-/** What was written down after this week's calls, with who said it and when. */
-export function callNotes(now: Date = new Date()): CallNote[] {
-  return weekCalls(now)
+/** The last four weeks, oldest first. The last one is the same seven days as `weekDays(now)`. */
+export function monthWeeks(now: Date = new Date()): WeekDay[][] {
+  return Array.from({ length: WEEKS }, (_, i) => weekDays(now, WEEKS - 1 - i));
+}
+
+/** What was written down after a week's calls, with who said it and when. */
+export function callNotes(now: Date = new Date(), weeksAgo = 0): CallNote[] {
+  return weekCalls(now, weeksAgo)
     .filter((call) => call.outcome && call.outcome !== COULD_NOT_GET_THROUGH)
     .map((call) => {
       const who = call.spokeTo ? `${call.spokeTo}, ${call.who}` : call.who;

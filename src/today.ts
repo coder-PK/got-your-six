@@ -20,7 +20,7 @@ import type { Medication, RoutineStep, Task } from "./types.js";
 import { removeWithUndo } from "./undo.js";
 import { viewerSample } from "./viewerClaude.js";
 import { desktopApp } from "./desktop.js";
-import { weekTotals } from "./week.js";
+import { grownText, monthWeeks } from "./week.js";
 import { openWeek } from "./weekView.js";
 
 let checkinSkipped = false;
@@ -703,7 +703,7 @@ function renderCalmTally(): void {
   const text = calmTallyText(calmTally());
   line.textContent = text;
   line.classList.toggle("hide", !text);
-  $("#weekBtn").classList.toggle("hide", weekTotals().length === 0);
+  $("#weekBtn").classList.toggle("hide", !grownText(monthWeeks().flat()));
 }
 
 export function renderToday(): void {

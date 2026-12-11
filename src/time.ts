@@ -8,10 +8,10 @@ export function dayFromKey(key: string): Date {
   return new Date(year ?? 0, (month ?? 1) - 1, day ?? 1);
 }
 
-/** Today and the six days before it, oldest first. */
-export function lastSevenDays(now: Date = new Date()): string[] {
+/** Today and the six days before it, oldest first, or the same seven days `weeksAgo` weeks back. */
+export function lastSevenDays(now: Date = new Date(), weeksAgo = 0): string[] {
   return Array.from({ length: 7 }, (_, i) =>
-    todayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + i)),
+    todayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7 * weeksAgo - 6 + i)),
   );
 }
 

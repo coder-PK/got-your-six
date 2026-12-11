@@ -11,8 +11,8 @@ function justBefore(now: Date): string {
 }
 
 /**
- * Made-up data so someone can try every screen without typing anything real, with a week behind it
- * so "Your last 7 days" has something to show.
+ * Made-up data so someone can try every screen without typing anything real, with four weeks behind it
+ * so "Look back on your week" has a garden to show.
  * Phone numbers use the 555-01xx range, which is reserved for fiction.
  */
 export function buildSampleState(day: string = todayKey(), now: Date = new Date()): AppState {
@@ -45,14 +45,14 @@ export function buildSampleState(day: string = todayKey(), now: Date = new Date(
         name: "Daily medication",
         dose: "1 tablet",
         times: [morningDose],
-        log: taken(morningDose, [6, 5, 4, 2, 1]),
+        log: taken(morningDose, [26, 24, 20, 18, 17, 15, 13, 11, 10, 8, 7, 6, 5, 4, 2, 1]),
       },
       {
         id: "sample-pm",
         name: "Evening medication",
         dose: "1 tablet",
         times: ["21:00"],
-        log: taken("21:00", [6, 5, 2, 1]),
+        log: taken("21:00", [26, 20, 17, 13, 11, 10, 7, 6, 5, 2, 1]),
       },
     ],
     tasks: [
@@ -61,11 +61,24 @@ export function buildSampleState(day: string = todayKey(), now: Date = new Date(
       { id: "sample-t3", title: "Text a friend back", note: "", done: true, day },
       finishedTask("sample-t4", "Take the bins out", 2),
       finishedTask("sample-t5", "Walk around the block", 5),
+      finishedTask("sample-t6", "Wash the dishes", 8),
+      finishedTask("sample-t7", "Reply to one email", 9),
+      finishedTask("sample-t8", "Put the laundry in", 12),
+      finishedTask("sample-t9", "Buy milk and bread", 16),
+      finishedTask("sample-t10", "Sit outside for ten minutes", 18),
+      finishedTask("sample-t11", "Open the curtains", 23),
     ],
     notes: ["This always passes. Give it twenty minutes.", "I got through it then. I am here now."],
-    // Two earlier Ground me sessions, so the calm tally on Today shows and counts up when tried.
-    grounded: [now.getTime() - 3 * DAY_MS, now.getTime() - DAY_MS],
+    // Earlier Ground me sessions, two of them this week, so the calm tally on Today shows and counts up when tried.
+    grounded: [25, 19, 16, 12, 10, 3, 1].map((daysAgo) => now.getTime() - daysAgo * DAY_MS),
     calllog: [
+      {
+        t: evening(9).getTime(),
+        who: "Dr. Rivera (sample)",
+        reason: "Book an appointment",
+        spokeTo: "",
+        outcome: "Booked for the 18th. Write down questions before then.",
+      },
       {
         t: evening(2).getTime(),
         who: "Sample Pharmacy",
