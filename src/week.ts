@@ -8,14 +8,14 @@ import { COULD_NOT_GET_THROUGH } from "./care.js";
 import { state } from "./store.js";
 import { finishedOn } from "./taskStatus.js";
 import { dayFromKey, lastSevenDays, todayKey } from "./time.js";
-import type { AppState, CallLogEntry } from "./types.js";
+import type { AppState, CallLogEntry, GoodThing } from "./types.js";
 
 /** A day names this many medications; with more, it says how many doses instead. */
 const NAMED_MEDS = 2;
 /** Four whole weeks, not a calendar month, so the garden never empties on the 1st. */
 const WEEKS = 4;
 
-export type ThingKind = "task" | "dose" | "grounded" | "call";
+export type ThingKind = "good" | "task" | "dose" | "grounded" | "call";
 
 /** One line about a day. `count` is how many it stands for, such as 2 doses in one line. */
 export interface WeekThing {
@@ -70,6 +70,7 @@ export function totalsOf(days: WeekDay[]): WeekTotal[] {
     return { kind, count, label: count === 1 ? one : many };
   };
   return [
+    total("good", "good thing", "good things"),
     total("task", "task finished", "tasks finished"),
     total("dose", "dose taken", "doses taken"),
     total("grounded", "time grounded", "times grounded"),
@@ -119,12 +120,32 @@ function groundedOn(day: string, from: AppState): WeekThing[] {
   return [{ kind: "grounded", text, count }];
 }
 
+/** A week's good things, newest first. */
+export function goodThings(
+  now: Date = new Date(),
+  weeksAgo = 0,
+  from: AppState = state,
+): GoodThing[] {
+  const keys = lastSevenDays(now, weeksAgo);
+  return from.good.filter(({ t }) => keys.includes(todayKey(new Date(t)))).reverse();
+}
+
+/** Every good thing from the last four weeks, newest first. */
+export function monthGoodThings(now: Date = new Date(), from: AppState = state): GoodThing[] {
+  return Array.from({ length: WEEKS }, (_, weeksAgo) => goodThings(now, weeksAgo, from)).flat();
+}
+
 /** All seven days of a week, oldest first, with what was done on each. */
 export function weekDays(now: Date = new Date(), weeksAgo = 0, from: AppState = state): WeekDay[] {
   const calls = weekCalls(now, weeksAgo, from);
+  const good = goodThings(now, weeksAgo, from);
   return lastSevenDays(now, weeksAgo).map((day) => ({
     day,
     things: [
+      // First, so the sunflower stands at the top of the day's plant.
+      ...good
+        .filter(({ t }) => todayKey(new Date(t)) === day)
+        .map(({ text }): WeekThing => ({ kind: "good", text, count: 1 })),
       ...from.tasks
         .filter((task) => task.done && finishedOn(task) === day)
         .map((task): WeekThing => ({ kind: "task", text: task.title, count: 1 })),

@@ -2,18 +2,21 @@
  * "Look back on your week", drawn as a garden. Seven days are seven plants, with something growing
  * for each thing that was done; tapping one says what. Four weeks are four hills, with the newest in
  * front; tapping one opens that week's plants. Below are the totals, whose pictures are the key to
- * the garden, and the notes from that week's calls, which are easy to forget.
+ * the garden, the good things someone wrote down, and the notes from that week's calls.
  * A day or week with nothing is only grass, never marked as missed.
  */
 import { el } from "./dom.js";
 import { openSheet } from "./overlay.js";
 import { state } from "./store.js";
 import { dayFromKey, todayKey } from "./time.js";
-import type { AppState } from "./types.js";
+import type { AppState, GoodThing } from "./types.js";
+import { removeWithUndo } from "./undo.js";
 import {
   callNotes,
   dayName,
+  goodThings,
   grownText,
+  monthGoodThings,
   monthWeeks,
   totalsOf,
   type CallNote,
@@ -41,8 +44,10 @@ const HILL_HIGH_END = 68;
 const HILL_LOW_END = 86;
 const HILL_CURVE = 52;
 
-/** What grows for each kind of thing, drawn around 0,0 and about 18 wide. */
+/** What grows for each kind of thing, drawn around 0,0 and about 18 wide (a sunflower is 23). */
 const BLOOMS: Record<ThingKind, string> = {
+  // A sunflower: twelve pointed petals round a wide, dark middle.
+  good: `${Array.from({ length: 12 }, (_, i) => `<path d="M-2.6-5Q-2.8-9 0-11.6Q2.8-9 2.6-5Z" transform="rotate(${i * 30})"/>`).join("")}<circle class="bloom-heart" r="5.4"/>`,
   // A flower with five petals.
   task: `${[0, 72, 144, 216, 288]
     .map((turn) => `<circle cy="-5" r="4.3" transform="rotate(${turn})"/>`)
@@ -103,7 +108,7 @@ function hillSvg(days: WeekDay[], week: number): string {
   return `<path class="hill-ground" d="M0 ${left}Q${HILL_WIDTH / 2} ${HILL_CURVE} ${HILL_WIDTH} ${right}V240H0Z"/>${plants.join("")}`;
 }
 
-function bloomIcon(kind: ThingKind): HTMLElement {
+export function bloomIcon(kind: ThingKind): HTMLElement {
   const icon = el("span", `bloom-icon kind-${kind}`);
   icon.innerHTML = `<svg viewBox="-12 -12 24 24" aria-hidden="true">${BLOOMS[kind]}</svg>`;
   return icon;
@@ -112,6 +117,7 @@ function bloomIcon(kind: ThingKind): HTMLElement {
 /** What each bloom stands for, for the tour. */
 export function bloomKey(): HTMLElement {
   const meanings: [ThingKind, string][] = [
+    ["good", "One good thing"],
     ["task", "A task done"],
     ["dose", "A dose taken"],
     ["grounded", "A Ground me"],
@@ -195,6 +201,32 @@ function noteBubbles(notes: CallNote[]): HTMLElement {
   return list;
 }
 
+/** The good things someone wrote, to read again. `onRemove` is left out for an example garden. */
+function goodCards(
+  good: GoodThing[],
+  now: Date,
+  onRemove?: (thing: GoodThing) => void,
+): HTMLElement {
+  const list = el("ul", "good-cards");
+  for (const thing of good) {
+    const item = el("li");
+    const words = el("div");
+    words.append(
+      el("p", undefined, thing.text),
+      el("small", undefined, dayName(todayKey(new Date(thing.t)), now)),
+    );
+    item.append(bloomIcon("good"), words);
+    if (onRemove) {
+      const remove = el("button", "xbtn", "×");
+      remove.setAttribute("aria-label", `Remove: ${thing.text.slice(0, 60)}`);
+      remove.onclick = () => onRemove(thing);
+      item.appendChild(remove);
+    }
+    list.appendChild(item);
+  }
+  return list;
+}
+
 /** "Nov 27 – Dec 3" */
 function weekRange(days: WeekDay[]): string {
   return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).formatRange(
@@ -223,34 +255,11 @@ function meadow(weeks: WeekDay[][], onPick: (week: number, day?: number) => void
   return scene;
 }
 
-function drawWeek(
-  view: HTMLElement,
-  days: WeekDay[],
-  notes: CallNote[],
-  now: Date,
-  startOn?: number,
-): void {
-  const totals = totalsOf(days);
-  view.append(
-    el(
-      "p",
-      "sub week-intro",
-      totals.length
-        ? "Everything you did grew something. Tap a day to see what."
-        : "A quiet week. Those are fine too.",
-    ),
-    garden(days, now, startOn),
-  );
-  if (totals.length) view.append(el("h3", "week-heading", "What you did"), totalTiles(totals));
-  if (notes.length)
-    view.append(el("h3", "week-heading", "What you were told on calls"), noteBubbles(notes));
-}
-
 /** Opens the person's own garden, or an `example` one that says it isn't theirs. */
 export function openWeek(example?: AppState): void {
   const from = example ?? state;
   const now = new Date();
-  const weeks = monthWeeks(now, from);
+  let weeks = monthWeeks(now, from);
   const newest = weeks.length - 1;
   openSheet((sheet) => {
     const title = el("h2", "", "Your last 7 days");
@@ -260,46 +269,80 @@ export function openWeek(example?: AppState): void {
         el(
           "p",
           "empty",
-          "Nothing here yet. Tick something off or try Ground me, and it will start to grow.",
+          "Nothing here yet. Tick something off, write down one good thing or try Ground me, and it will start to grow.",
         ),
       );
       return;
     }
     const view = el("div", "week-view");
+    /** Draws what's showing again, after something in it was removed or put back. */
+    let redraw = () => {};
     const start = (heading: string) => {
       title.textContent = heading;
       view.innerHTML = "";
       sheet.scrollTop = 0;
     };
-    const showWeek = (week: number, day?: number) => {
-      start(week === newest ? "Your last 7 days" : weekRange(weeks[week]!));
-      drawWeek(view, weeks[week]!, callNotes(now, newest - week, from), now, day);
-    };
-    const showMonth = () => {
-      start("Your last 4 weeks");
-      const count = el("p", "grown");
-      count.append("You grew ", el("b", undefined, grownText(weeks.flat())), ".");
-      const scene = meadow(weeks, (week, day) => {
-        showWeek(week, day);
-        const back = el("button", "btn small week-back", "Back to all 4 weeks");
-        back.onclick = () => {
-          showMonth();
-          view.querySelectorAll<HTMLElement>(".hill")[week]?.focus({ preventScroll: true });
-        };
-        view.prepend(back);
-        back.focus({ preventScroll: true });
+    const remove = (thing: GoodThing) =>
+      removeWithUndo(state.good, thing, "Removed.", () => {
+        if (!view.isConnected) return; // they've closed the garden since
+        weeks = monthWeeks(now, from);
+        const scrolled = sheet.scrollTop;
+        redraw();
+        sheet.scrollTop = scrolled;
       });
+    const addGoodThings = (good: GoodThing[]) => {
+      if (!good.length) return;
+      view.append(
+        el("h3", "week-heading", "Good things"),
+        goodCards(good, now, example ? undefined : remove),
+      );
+    };
+
+    const showWeek = (week: number, day?: number) => {
+      redraw = () => showWeek(week, day);
+      start(week === newest ? "Your last 7 days" : weekRange(weeks[week]!));
+      const days = weeks[week]!;
+      const totals = totalsOf(days);
+      const intro = totals.length
+        ? "Everything you did grew something. Tap a day to see what."
+        : "A quiet week. Those are fine too.";
+      view.append(el("p", "sub week-intro", intro), garden(days, now, day));
+      if (totals.length) view.append(el("h3", "week-heading", "What you did"), totalTiles(totals));
+      addGoodThings(goodThings(now, newest - week, from));
+      const notes = callNotes(now, newest - week, from);
+      if (notes.length)
+        view.append(el("h3", "week-heading", "What you were told on calls"), noteBubbles(notes));
+    };
+
+    /** A week visited from its hill, with a way back to the rest. */
+    const visitWeek = (week: number, day?: number) => {
+      showWeek(week, day);
+      redraw = () => visitWeek(week, day);
+      const back = el("button", "btn small week-back", "Back to all 4 weeks");
+      back.onclick = () => {
+        showMonth();
+        view.querySelectorAll<HTMLElement>(".hill")[week]?.focus({ preventScroll: true });
+      };
+      view.prepend(back);
+      back.focus({ preventScroll: true });
+    };
+
+    const showMonth = () => {
+      redraw = showMonth;
+      start("Your last 4 weeks");
+      const grown = grownText(weeks.flat());
+      const count = el("p", "grown");
+      if (grown) count.append("You grew ", el("b", undefined, grown), ".");
       const plot = el("div", "meadow-plot");
       plot.append(
         count,
         el("p", "sub week-intro", "Each hill is a week. Tap one to visit its garden."),
-        scene,
+        meadow(weeks, visitWeek),
       );
-      view.append(
-        plot,
-        el("h3", "week-heading", "What you did"),
-        totalTiles(totalsOf(weeks.flat())),
-      );
+      view.appendChild(plot);
+      const totals = totalsOf(weeks.flat());
+      if (totals.length) view.append(el("h3", "week-heading", "What you did"), totalTiles(totals));
+      addGoodThings(monthGoodThings(now, from));
     };
 
     const switcher = el("div", "week-switch");

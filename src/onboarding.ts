@@ -23,6 +23,7 @@ function hasOwnData(): boolean {
     state.meds.length +
       state.tasks.length +
       state.notes.length +
+      state.good.length +
       state.providers.length +
       state.contacts.length >
     0

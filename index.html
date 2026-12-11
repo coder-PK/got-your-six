@@ -142,6 +142,27 @@
           <div id="taskList"></div>
         </div>
 
+        <div class="block full-only" id="goodBlock">
+          <h2>One good thing</h2>
+          <div class="sub" id="goodHelp" style="margin-bottom: 10px">
+            Something good today, however small. It grows a sunflower in your garden, to find again
+            later.
+          </div>
+          <div id="goodList"></div>
+          <form id="goodForm" class="good-form" autocomplete="off">
+            <input
+              class="field"
+              id="goodBox"
+              type="text"
+              enterkeyhint="done"
+              aria-label="One good thing"
+              aria-describedby="goodHelp goodError"
+            />
+            <button class="btn" type="submit">Plant it</button>
+          </form>
+          <div class="form-error hide" id="goodError">Write a word or two first.</div>
+        </div>
+
         <div class="block full-only" id="notesBlock">
           <h2>Notes to yourself</h2>
           <div class="sub" style="margin-bottom: 10px">

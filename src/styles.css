@@ -15,6 +15,8 @@
   --alarm-soft: #f3ddd8;
   --shadow: 0 1px 0 rgba(27, 34, 40, 0.06), 0 8px 24px -16px rgba(27, 34, 40, 0.35);
   --rail-h: 76px;
+  --bloom-good: #e2a400;
+  --bloom-good-heart: #5c3a1c;
   --bloom-task: #c4831f;
   --bloom-dose: #4a8a70;
   --bloom-grounded: #4079a3;
@@ -43,6 +45,8 @@
     --alarm: #d2705c;
     --alarm-soft: #352019;
     --shadow: 0 1px 0 rgba(0, 0, 0, 0.3), 0 10px 30px -18px rgba(0, 0, 0, 0.9);
+    --bloom-good: #ffd447;
+    --bloom-good-heart: #6b4423;
     --bloom-task: #e6b25f;
     --bloom-dose: #7cc0a6;
     --bloom-grounded: #86b9dd;
@@ -71,6 +75,8 @@
   --alarm: #d2705c;
   --alarm-soft: #352019;
   --shadow: 0 1px 0 rgba(0, 0, 0, 0.3), 0 10px 30px -18px rgba(0, 0, 0, 0.9);
+  --bloom-good: #ffd447;
+  --bloom-good-heart: #6b4423;
   --bloom-task: #e6b25f;
   --bloom-dose: #7cc0a6;
   --bloom-grounded: #86b9dd;
@@ -2231,6 +2237,9 @@ body.simple .full-only {
   padding-top: 4px;
 }
 /* One colour for each kind of thing, the same on the plants, the tiles and the day's list. */
+.kind-good {
+  --kind: var(--bloom-good);
+}
 .kind-task {
   --kind: var(--bloom-task);
 }
@@ -2249,6 +2258,9 @@ body.simple .full-only {
 }
 .bloom-heart {
   fill: var(--panel);
+}
+.kind-good .bloom-heart {
+  fill: var(--bloom-good-heart);
 }
 .week-switch {
   clear: both;
@@ -2499,6 +2511,60 @@ body.simple .full-only {
 .week-notes li + li {
   margin-top: 14px;
 }
+.good-cards {
+  list-style: none;
+  margin: 0 0 18px;
+  padding: 0;
+}
+.good-cards li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 13px 8px 13px 14px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--kind) 16%, var(--panel));
+  --kind: var(--bloom-good);
+}
+.good-cards li + li {
+  margin-top: 8px;
+}
+.good-cards li > div {
+  flex: 1;
+  min-width: 0;
+}
+.good-cards p {
+  margin: 0;
+  font-family: "Newsreader", Georgia, serif;
+  font-size: 17.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.good-cards small {
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+.good-form {
+  display: flex;
+  gap: 8px;
+}
+.good-form .field {
+  flex: 1;
+  min-width: 0;
+}
+.good-form .btn {
+  flex: none;
+}
+.good-item .bloom-icon {
+  width: 30px;
+  height: 30px;
+}
+.good-item .bloom-icon.opening svg {
+  animation: sunflower-open 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+}
+.good-item .body {
+  padding-top: 4px;
+  overflow-wrap: anywhere;
+}
 /* A speech bubble, since these are things someone said. */
 .week-notes p {
   position: relative;
@@ -2534,6 +2600,11 @@ body.simple .full-only {
     transform: rotate(1.8deg);
   }
 }
+@keyframes sunflower-open {
+  from {
+    transform: scale(0) rotate(-120deg);
+  }
+}
 @keyframes bloom-open {
   from {
     transform: scale(0);
@@ -2542,6 +2613,7 @@ body.simple .full-only {
 @media (prefers-reduced-motion: reduce) {
   .plant svg,
   .sway,
+  .good-item .bloom-icon.opening svg,
   .bloom {
     animation: none;
   }

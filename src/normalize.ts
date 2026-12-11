@@ -7,6 +7,7 @@ import type {
   ChatMessage,
   Checkin,
   Contact,
+  GoodThing,
   Medication,
   Provider,
   ProviderRole,
@@ -50,6 +51,7 @@ export function defaultState(): AppState {
     calllog: [],
     helped: {},
     grounded: [],
+    good: [],
     checkins: [],
     settings: defaultSettings(),
     chat: [],
@@ -123,6 +125,9 @@ function parseTask(raw: unknown): Task | null {
 export const MAX_ROUTINE_STEPS = 20;
 /** How many finished Ground me exercises are remembered. */
 export const MAX_GROUNDED = 200;
+/** How many good things are remembered, and how long each can be. */
+export const MAX_GOOD = 500;
+export const MAX_GOOD_LENGTH = 200;
 
 function parseRoutine(raw: unknown): Routine | null {
   if (!isRecord(raw)) return null;
@@ -178,6 +183,13 @@ function parseCheckin(raw: unknown): Checkin | null {
   const t = finite(raw.t);
   const v = finite(raw.v);
   return t !== null && v !== null && v >= 1 && v <= 5 ? { t, v } : null;
+}
+
+function parseGood(raw: unknown): GoodThing | null {
+  if (!isRecord(raw)) return null;
+  const t = finite(raw.t);
+  const words = text(raw.text, MAX_GOOD_LENGTH).trim();
+  return t !== null && words ? { t, text: words } : null;
 }
 
 function parseChatMessage(raw: unknown): ChatMessage | null {
@@ -240,6 +252,7 @@ export function normalizeState(raw: unknown): AppState {
     MAX_GROUNDED,
     finite,
   );
+  state.good = list(Array.isArray(raw.good) ? raw.good.slice(-MAX_GOOD) : [], MAX_GOOD, parseGood);
   state.chat = list(raw.chat, 40, parseChatMessage);
   state.settings = parseSettings(raw.settings);
   state.sample = raw.sample === true;

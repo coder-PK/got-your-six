@@ -101,6 +101,13 @@ export interface Settings {
   simple: boolean;
 }
 
+/** Something good, however small, that the person wrote down. It grows as a sunflower. */
+export interface GoodThing {
+  /** When it was written (milliseconds). */
+  t: number;
+  text: string;
+}
+
 export interface AppState {
   meds: Medication[];
   tasks: Task[];
@@ -113,6 +120,7 @@ export interface AppState {
   helped: Record<string, number>;
   /** When a Ground me exercise was finished (milliseconds), for the calm tally on Today. */
   grounded: number[];
+  good: GoodThing[];
   checkins: Checkin[];
   settings: Settings;
   chat: ChatMessage[];

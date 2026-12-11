@@ -71,6 +71,13 @@ export function buildSampleState(day: string = todayKey(), now: Date = new Date(
     notes: ["This always passes. Give it twenty minutes.", "I got through it then. I am here now."],
     // Earlier Ground me sessions, two of them this week, so the calm tally on Today shows and counts up when tried.
     grounded: [25, 19, 16, 12, 10, 3, 1].map((daysAgo) => now.getTime() - daysAgo * DAY_MS),
+    // None today, so there's room to plant the first one.
+    good: [
+      { t: evening(22).getTime(), text: "The sun was out on the way home." },
+      { t: evening(16).getTime(), text: "My sister called just to talk." },
+      { t: evening(9).getTime(), text: "A dog on my street was happy to see me." },
+      { t: evening(2).getTime(), text: "The coffee was really good this morning." },
+    ],
     calllog: [
       {
         t: evening(9).getTime(),

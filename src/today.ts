@@ -4,6 +4,7 @@ import { openMedCall } from "./care.js";
 import { celebrate, MESSAGES, pickMessage } from "./celebrate.js";
 import { $, $$, CHECK_ICON, el } from "./dom.js";
 import { openAddNote, openAddTask, openMedForm } from "./forms.js";
+import { initGood } from "./good.js";
 import { openGround, walkSteps } from "./ground.js";
 import { installCard } from "./install.js";
 import { allDosesTaken, doseOccurrence, doseTiming, isDoseTaken, medStreak } from "./medStatus.js";
@@ -742,6 +743,7 @@ export function initToday(): void {
       if (value >= 4) openGround();
     };
   }
+  initGood();
   subscribe(renderToday);
   renderToday();
   void viewerSample().then((sample) => {
