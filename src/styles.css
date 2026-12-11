@@ -15,6 +15,15 @@
   --alarm-soft: #f3ddd8;
   --shadow: 0 1px 0 rgba(27, 34, 40, 0.06), 0 8px 24px -16px rgba(27, 34, 40, 0.35);
   --rail-h: 76px;
+  --bloom-task: #c4831f;
+  --bloom-dose: #4a8a70;
+  --bloom-grounded: #4079a3;
+  --bloom-call: #86609c;
+  --sky-top: #dbe9ee;
+  --sky-low: #eef1e4;
+  --soil: #c3d6bd;
+  --sun: #f3d48a;
+  --stem: #5d8b6c;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -34,6 +43,15 @@
     --alarm: #d2705c;
     --alarm-soft: #352019;
     --shadow: 0 1px 0 rgba(0, 0, 0, 0.3), 0 10px 30px -18px rgba(0, 0, 0, 0.9);
+    --bloom-task: #e6b25f;
+    --bloom-dose: #7cc0a6;
+    --bloom-grounded: #86b9dd;
+    --bloom-call: #bf9ad6;
+    --sky-top: #17232f;
+    --sky-low: #1d2e30;
+    --soil: #27453a;
+    --sun: #dfe5ea;
+    --stem: #6fa286;
     color-scheme: dark;
   }
 }
@@ -53,6 +71,15 @@
   --alarm: #d2705c;
   --alarm-soft: #352019;
   --shadow: 0 1px 0 rgba(0, 0, 0, 0.3), 0 10px 30px -18px rgba(0, 0, 0, 0.9);
+  --bloom-task: #e6b25f;
+  --bloom-dose: #7cc0a6;
+  --bloom-grounded: #86b9dd;
+  --bloom-call: #bf9ad6;
+  --sky-top: #17232f;
+  --sky-low: #1d2e30;
+  --soil: #27453a;
+  --sun: #dfe5ea;
+  --stem: #6fa286;
   color-scheme: dark;
 }
 
@@ -2115,28 +2142,242 @@ body.simple .full-only {
   }
 }
 
-/* ---------- "Your last 7 days" ---------- */
+/* ---------- "Your last 7 days": a small garden ---------- */
 .week-btn {
   margin-top: 12px;
 }
 .week-heading {
-  margin: 20px 0 10px;
+  margin: 24px 0 10px;
 }
-.week-lines {
+.week-intro {
+  clear: both;
+  padding-top: 4px;
+}
+/* One colour for each kind of thing, the same on the plants, the tiles and the day's list. */
+.kind-task {
+  --kind: var(--bloom-task);
+}
+.kind-dose {
+  --kind: var(--bloom-dose);
+}
+.kind-grounded {
+  --kind: var(--bloom-grounded);
+}
+.kind-call {
+  --kind: var(--bloom-call);
+}
+.bloom,
+.bloom-icon {
+  fill: var(--kind);
+}
+.bloom-heart {
+  fill: var(--panel);
+}
+.garden {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin-top: 12px;
+  padding: 10px 4px 0;
+  overflow: hidden;
+  border-radius: 16px;
+  background: linear-gradient(var(--sky-top), var(--sky-low) 78%, var(--soil) 78%);
+}
+/* The sun by day, the moon in dark mode. */
+.garden::before {
+  content: "";
+  position: absolute;
+  top: 14px;
+  right: 18px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--sun);
+  opacity: 0.85;
+}
+.plant {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 0 8px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink);
+}
+.plant svg {
+  width: 100%;
+  max-width: 56px;
+  overflow: visible;
+  transform-origin: bottom;
+  animation: plant-grow 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+  animation-delay: calc(var(--day) * 70ms);
+}
+.plant:hover svg .sway,
+.plant[aria-pressed="true"] svg .sway {
+  animation-duration: 2.6s;
+}
+.stem,
+.grass {
+  fill: none;
+  stroke: var(--stem);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.grass {
+  stroke-width: 1.6;
+  opacity: 0.7;
+}
+.sway {
+  transform-origin: 24px 152px;
+  animation: plant-sway 5.5s ease-in-out infinite alternate;
+  animation-delay: calc(var(--day) * -0.8s);
+}
+.bloom {
+  animation: bloom-open 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.4) both;
+  animation-delay: calc(var(--day) * 70ms + 450ms + var(--i) * 60ms);
+}
+.plant-day {
+  margin-top: 5px;
+  padding: 3px 6px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.plant[aria-pressed="true"] .plant-day {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.bloom-icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+.bloom-icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.garden-day {
+  margin-top: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+}
+.garden-day p {
+  margin: 4px 0 0;
+  color: var(--ink-2);
+}
+.garden-day ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.garden-day li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 8px;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.garden-day li span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.week-tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.week-tiles li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--kind) 18%, var(--panel));
+}
+/* With an odd number of tiles, the last one fills its row. */
+.week-tiles li:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.week-tiles .bloom-icon {
+  width: 32px;
+  height: 32px;
+}
+.week-tiles b {
+  display: block;
+  font-family: "Newsreader", Georgia, serif;
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 1.05;
+}
+.week-tiles li div span {
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+.week-notes {
   list-style: none;
   margin: 0 0 18px;
   padding: 0;
-  font-size: 16.5px;
 }
-.week-lines li {
+.week-notes li {
   overflow-wrap: anywhere;
-  padding: 11px 0;
-  border-top: 1px solid var(--line);
 }
-.week-lines small {
-  display: block;
-  margin-top: 2px;
+.week-notes li + li {
+  margin-top: 14px;
+}
+/* A speech bubble, since these are things someone said. */
+.week-notes p {
+  position: relative;
+  margin: 0 0 12px;
+  padding: 13px 16px;
+  border-radius: 16px 16px 16px 4px;
+  background: var(--accent-soft);
+  font-size: 16px;
+  white-space: pre-line;
+}
+.week-notes p::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -9px;
+  border-top: 10px solid var(--accent-soft);
+  border-right: 14px solid transparent;
+}
+.week-notes small {
   font-size: 13.5px;
   color: var(--ink-2);
-  overflow-wrap: anywhere;
+}
+@keyframes plant-grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes plant-sway {
+  from {
+    transform: rotate(-1.8deg);
+  }
+  to {
+    transform: rotate(1.8deg);
+  }
+}
+@keyframes bloom-open {
+  from {
+    transform: scale(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plant svg,
+  .sway,
+  .bloom {
+    animation: none;
+  }
 }

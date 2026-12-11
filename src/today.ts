@@ -20,7 +20,8 @@ import type { Medication, RoutineStep, Task } from "./types.js";
 import { removeWithUndo } from "./undo.js";
 import { viewerSample } from "./viewerClaude.js";
 import { desktopApp } from "./desktop.js";
-import { openWeek, weekLines } from "./week.js";
+import { weekTotals } from "./week.js";
+import { openWeek } from "./weekView.js";
 
 let checkinSkipped = false;
 /** True once claude.ai has offered the visitor's own Claude, so Talk can actually reply. */
@@ -702,7 +703,7 @@ function renderCalmTally(): void {
   const text = calmTallyText(calmTally());
   line.textContent = text;
   line.classList.toggle("hide", !text);
-  $("#weekBtn").classList.toggle("hide", weekLines().length === 0);
+  $("#weekBtn").classList.toggle("hide", weekTotals().length === 0);
 }
 
 export function renderToday(): void {
