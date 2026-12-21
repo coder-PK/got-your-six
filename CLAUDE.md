@@ -11,7 +11,7 @@
 - Vite and TypeScript (strict), no UI framework. `src/store.ts` holds the one copy of state; views redraw after `save()`.
 - Tests: Vitest with jsdom. Formatting: Prettier.
 - `server/` holds Talk's instructions and tools (`prompt.ts`), Talk on Lumen (`lumen.ts`) and on Claude (`chat.ts`); `shared/` holds types shared by the browser, server code and Windows app; `electron/` is the Windows app; `public/` has the manifest, service worker and icons.
-- README.md has the full details and must stay accurate enough for a fresh clone to build the app.
+- README.md is a short introduction for someone who has never seen the app. Keep it accurate enough for a fresh clone to build and run the app, and describe only features that work. Longer details (the Windows app, Smart App Control, deploying) live here and in PLAN.md.
 
 ## Commands
 
