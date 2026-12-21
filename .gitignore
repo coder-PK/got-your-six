@@ -19,3 +19,7 @@ __pycache__/
 
 # Windows installer output
 release/
+
+# Kept out of Git for now
+ai-logs/
+.env*
